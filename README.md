@@ -3,12 +3,13 @@
 > **A scientifically evaluated, zero-cost, local-first multi-modal document intelligence and auditing platform.**
 > Features **Dual-Context Auditing**, **Hybrid Cloud + Local AI Fallback Routing**, **RRF Hybrid Retrieval**, and **Real-Time Web Verification**.
 
+[![CI](https://github.com/DataScienceEnthusiastic/Knowledge_radar/actions/workflows/ci.yml/badge.svg)](https://github.com/DataScienceEnthusiastic/Knowledge_radar/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-41%2F41%20Passing-brightgreen.svg)]()
 [![Evaluation](https://img.shields.io/badge/Benchmark-120%20Queries%20%7C%2059%20Docs-blue.svg)]()
 [![Recall@5](https://img.shields.io/badge/Recall%405-97.86%25-success.svg)]()
 [![MRR](https://img.shields.io/badge/MRR-0.8905-informational.svg)]()
 [![NDCG@5](https://img.shields.io/badge/NDCG%405-0.9096-informational.svg)]()
-[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg)]()
+[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg)](LICENSE)
 
 ---
 
@@ -122,19 +123,35 @@ flowchart TD
 ## 🛠️ Quick Start & Reproduction
 
 ### 1. Installation
-```powershell
+
+Requires **Python 3.11+**.
+
+**Linux / macOS (bash):**
+```bash
 git clone https://github.com/DataScienceEnthusiastic/Knowledge_radar.git
 cd Knowledge_radar
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Windows (PowerShell):**
+```bash
+git clone https://github.com/DataScienceEnthusiastic/Knowledge_radar.git
+cd Knowledge_radar
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
 ### 2. Run All Automated Tests
-```powershell
-pytest tests/
+```bash
+pytest tests/ -q
 ```
+The same test suite runs in CI on every push and pull request to `main` (Python 3.11 and 3.12) — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ### 3. Reproduce the Complete Empirical Evaluation Suite
-```powershell
+```bash
 python evaluation/experiments/run_all.py
 ```
 *Executes `EXP-00` through `EXP-06B`, regenerates all raw CSV files in `evaluation/results/`, and renders decision-oriented figures in `evaluation/plots/`.*
@@ -145,7 +162,7 @@ Knowledge Radar is decoupled into two separate interfaces sharing the exact same
 
 #### Option A: FastAPI + Executive HTML Dashboard (Localhost)
 Runs the full asynchronous FastAPI backend with custom dark-mode executive UI:
-```powershell
+```bash
 python deployments/fastapi_app/run.py
 # Or: uvicorn deployments.fastapi_app.app:app --reload
 ```
@@ -153,7 +170,7 @@ python deployments/fastapi_app/run.py
 
 #### Option B: Streamlit App (Localhost & 1-Click Streamlit Cloud)
 Runs the native interactive Streamlit app:
-```powershell
+```bash
 python deployments/streamlit_app/run.py
 # Or: streamlit run deployments/streamlit_app/app.py
 ```
@@ -172,10 +189,20 @@ python deployments/streamlit_app/run.py
 
 If running without cloud API keys, Knowledge Radar connects seamlessly to local Ollama on CPU:
 
-```powershell
+```bash
 # Recommended for 8GB RAM laptops (Uses ~1.2 GB RAM, 45+ tokens/s)
 ollama run qwen2.5-coder:1.5b
 
 # Or sweet-spot for balanced reasoning (~2.2 GB RAM, 25 tokens/s)
 ollama run qwen2.5-coder:3b
 ```
+
+---
+
+## Author
+
+**Uday Vijay Diware** — [GitHub](https://github.com/DataScienceEnthusiastic) · [LinkedIn](https://www.linkedin.com/in/uday-diware) · udaydiware@gmail.com
+
+## License
+
+Licensed under the Apache License 2.0 — see [LICENSE](LICENSE).
