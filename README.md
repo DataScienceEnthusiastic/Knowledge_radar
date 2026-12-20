@@ -1,208 +1,113 @@
-# 📡 Knowledge Radar
+# Knowledge Radar
 
-> **A scientifically evaluated, zero-cost, local-first multi-modal document intelligence and auditing platform.**
-> Features **Dual-Context Auditing**, **Hybrid Cloud + Local AI Fallback Routing**, **RRF Hybrid Retrieval**, and **Real-Time Web Verification**.
+Tenant-isolated, provenance-preserving document-intelligence and RAG application built with Python 3.11+, FastAPI, SQLite (WAL), NumPy, FastEmbed, and Streamlit.
 
-[![CI](https://github.com/DataScienceEnthusiastic/Knowledge_radar/actions/workflows/ci.yml/badge.svg)](https://github.com/DataScienceEnthusiastic/Knowledge_radar/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-41%2F41%20Passing-brightgreen.svg)]()
-[![Evaluation](https://img.shields.io/badge/Benchmark-120%20Queries%20%7C%2059%20Docs-blue.svg)]()
-[![Recall@5](https://img.shields.io/badge/Recall%405-97.86%25-success.svg)]()
-[![MRR](https://img.shields.io/badge/MRR-0.8905-informational.svg)]()
-[![NDCG@5](https://img.shields.io/badge/NDCG%405-0.9096-informational.svg)]()
-[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg)](LICENSE)
+> Knowledge Radar ingests user-owned documents and web sources, preserves provenance, retrieves evidence using real dense embeddings (`BAAI/bge-small-en-v1.5` via FastEmbed) plus inverted-index BM25 hybrid search (RRF), generates answers with verifiable `[E#]` citations, abstains when evidence is insufficient, isolates every user's data by authenticated tenant, and reports only evaluation results produced by the actual production pipeline.
 
----
+## What It Does vs. What It Does Not Do
 
-## 🎯 Core Research & Engineering Question
+**Implemented:**
+- Ingestion for PDFs (PyMuPDF layout-aware blocks, tables, optional Tesseract OCR with confidence), images (Pillow pixel limits + optional Tesseract OCR), static HTML webpages (SSRF-safe pinned HTTP client, DOM deduplication, publication dates), YouTube captions (with start/end timestamps and auto-generated caption warnings), and UTF-8 TXT/Markdown.
+- Deduplication by `tenant_id + SHA-256(content) + parser_version` and versioning when a logical source changes.
+- Structure-aware, token-bounded chunking (target 550 tokens, max 700, overlap 80) repeating table headers and preserving page, section, table/figure, timestamp, and character-offset provenance.
+- Persistent SQLite (WAL mode) storage with float32 BLOB embeddings, exact NumPy cosine search, and inverted-index Okapi BM25 combined via Reciprocal Rank Fusion (`k=60`).
+- Optional real cross-encoder reranker (`Xenova/ms-marco-MiniLM-L-6-v2` via FastEmbed), **disabled by default** because validation ablation showed inconclusive MRR gain.
+- Versioned FastAPI REST API (`/api/v1`) with bounded background ingestion jobs, auth/tenant isolation, explicit CORS, trusted hosts, CSP, sliding-window rate limiting, and fixed server-side LLM provider allowlist (`gemini`, `openrouter`, `nvidia`, `ollama`, admin-only HTTPS `custom`).
+- Thin Streamlit UI backed by the shared service layer and XSS-safe markdown/URL sanitization.
+- Production-path evaluation suite (`evaluation/`, `scripts/run_evaluation.py`).
 
-> *"How much does each retrieval, reranking, and web-verification component actually improve the reliability and factual faithfulness of a multi-modal RAG system?"*
+**Not Implemented (No Fake Fallbacks):**
+- No visual chart/diagram understanding unless an explicit `VisionProvider` is wired (otherwise OCR only, with explicit warning).
+- No audio transcription (Whisper); YouTube ingestion requires captions.
+- No JavaScript execution when fetching webpages.
+- No claim-entailment score when `KR_VERIFICATION_MODE=none`; unverified answers report `not_verified`.
+- No distributed vector database (Qdrant/pgvector) or Celery/Redis queue; see scale limits in [`docs/limitations.md`](docs/limitations.md).
 
-Rather than introducing unverified architectural bloat (GraphRAG, agents, or multi-framework sprawl), Knowledge Radar was engineered and evaluated around **systematic empirical questions** across 59 corpus documents and 120 curated multi-domain queries.
+## Architecture
 
----
-
-## 📊 Verified Empirical Benchmark Results
-
-Every metric below is generated directly from raw execution logs (`evaluation/results/`) on a held-out test set ($N=70$) with **95% Bootstrap Confidence Intervals**:
-
-| Pipeline Metric | Measured Mean | 95% Bootstrap Confidence Interval | Benchmark Significance |
-| :--- | :---: | :---: | :--- |
-| **Retrieval Recall@5** | **0.9786** | **[0.9429, 1.0000]** | Hybrid RRF ($k=60$) reliably retrieves relevant evidence across 98.6% of test queries |
-| **Mean Reciprocal Rank (MRR)** | **0.8905** | **[0.8345, 0.9429]** | Primary ground-truth document ranked at Position 1 on over 83% of queries |
-| **NDCG@5** | **0.9096** | **[0.8621, 0.9536]** | Strictly bounded standard metric penalizing low-rank relevant placement |
-| **Faithfulness / Groundedness** | **0.9587** | **[0.9494, 0.9660]** | Over 95.8% of generated assertions directly supported by retrieved context |
-| **Answer Correctness** | **0.5806** | **[0.5029, 0.6646]** | Ground truth entity and semantic overlap on multi-hop/comparison queries |
-| **Retrieval Latency** | **4.24 ms** | **[4.12 ms, 4.36 ms]** | Sub-5ms hybrid retrieval via Counter-cached BM25 and 256-D feature hashing |
-
----
-
-## 🌊 Error Waterfall & Failure Taxonomy Findings
-
-```
-Total Test Queries (N=70)       [100.0%] ══════════════════════════════════ (70)
-                                                                            │  -1 (1.4%)
-Retrieval Success (Recall@5 > 0) [98.6%] ════════════════════════════════ (69)
-                                                                            │  -1 (1.4%)
-Citation / Evidence Support      [97.1%] ═══════════════════════════════ (68)
-                                                                            │  -0 (0.0%)
-Faithfulness (>= 0.70)           [97.1%] ═══════════════════════════════ (68)
-                                                                            │ -37 (52.9%)
-Answer Correctness (>= 0.70)     [44.3%] ═══════════════════ (31)
+```text
+src/knowledge_radar/
+├── config.py          # Typed settings, fixed provider allowlist, security invariants
+├── auth.py            # Loopback-local or SHA-256 API-key principal resolution
+├── container.py       # Dependency wiring shared by API, UI, and evaluation
+├── domain/            # Pydantic models & enums
+├── storage/           # SQLite WAL migrations & tenant-scoped repositories
+├── ingestion/         # PDF, image OCR, webpage, YouTube, token chunker, bounded job service
+├── retrieval/         # FastEmbed dense, inverted-index BM25, Hybrid RRF, optional cross-encoder
+├── generation/        # Fixed async HTTP LLM clients, router/circuit breaker, prompts, citations, verification
+├── web/               # IP-pinned SSRF-safe HTTP, discovery search, temporal classifier, claim comparison
+├── services/          # IndexingService, SessionService (rewrite/topic-change), QueryService
+├── api/               # Thin FastAPI factory (/health, /ready, /api/v1/*)
+└── ui/                # Thin Streamlit client + markdown/URL sanitizer
 ```
 
-### Key Scientific Insight:
-- **51.28% of all system failures originate during the LLM synthesis/reasoning stage**, not during retrieval.
-- Retrieval achieved **98.6% recall success**; downstream degradation occurred when extracting multi-document comparative statements into exact concise answers.
+See [`docs/architecture.md`](docs/architecture.md), [`docs/security.md`](docs/security.md), and [`docs/limitations.md`](docs/limitations.md).
 
----
+## Quick Start (Local)
 
-## 🏗️ System Architecture
+```powershell
+# 1. Install dependencies (Python 3.11+)
+uv sync --extra ui --extra dev
+copy .env.example .env
 
-```mermaid
-flowchart TD
-    subgraph MultiModalVault ["📂 Multi-Modal Vault"]
-        PDF["📄 PDF (pypdf)"]
-        IMG["🖼️ Image OCR (Tesseract)"]
-        YT["🎥 YouTube (Transcripts)"]
-        WEB["🌐 Web (BeautifulSoup4)"]
-    end
+# 2. Run the FastAPI server (local loopback single-user mode)
+uv run uvicorn knowledge_radar.api.app:create_app --factory --host 127.0.0.1 --port 8000
 
-    subgraph DualRetrieval ["⚡ Dual-Index & Hybrid Retrieval"]
-        CHUNKER["✂️ Sliding Window Chunker (500 chars / 10% overlap)"]
-        DENSE["🔷 256-D Normalized Vector Store"]
-        BM25["🔶 Pure Okapi BM25 Lexical Engine"]
-        RRF["🔀 Reciprocal Rank Fusion (k=60)"]
-        RERANK["🎯 Cross-Score Reranker (Top-10 -> Top-5)"]
-    end
-
-    subgraph DualAuditEngine ["🛡️ Dual-Context Audit Engine"]
-        PROBE{"⏱️ Time-Sensitivity Probe"}
-        DDG["🌐 DuckDuckGo Live Search / Frozen Snapshots"]
-        CLOUD["☁️ Cloud LLM (OpenRouter / NVIDIA NIM)"]
-        LOCAL["🟢 Local AI Fallback (Ollama @ 11434)"]
-    end
-
-    PDF --> CHUNKER
-    IMG --> CHUNKER
-    YT --> CHUNKER
-    WEB --> CHUNKER
-
-    CHUNKER --> DENSE
-    CHUNKER --> BM25
-
-    DENSE --> RRF
-    BM25 --> RRF
-    RRF --> RERANK
-    RERANK --> PROBE
-
-    PROBE -- "Time-Sensitive" --> DDG
-    PROBE -- "Static Knowledge" --> CLOUD
-    DDG --> CLOUD
-
-    CLOUD -- "Rate Limit / 429" --> LOCAL
+# 3. Run the Streamlit UI (in a second terminal)
+uv run streamlit run src/knowledge_radar/ui/streamlit_app.py
 ```
 
----
+For OCR on scanned PDFs/images, install the `tesseract-ocr` system binary (bundled automatically in the Docker image).
 
-## 📚 Technical Documentation Suite
+## Quick Start (Docker)
 
-| Document | Description |
-| :--- | :--- |
-| **[`docs/architecture.md`](docs/architecture.md)** | Detailed system specifications, multi-modal ingestion, and dual-context audit data flow |
-| **[`docs/chunking_strategy_comparison.md`](docs/chunking_strategy_comparison.md)** | Head-to-head empirical benchmark: Fixed Sliding Window vs Sentence-Aware vs Structure-Aware |
-| **[`docs/chunk_optimization_analysis.md`](docs/chunk_optimization_analysis.md)** | 12-configuration factorial grid, Pareto frontier trade-offs, and chunk size optimization |
-| **[`docs/retrieval_benchmark_report.md`](docs/retrieval_benchmark_report.md)** | 3-strategy evaluation (Dense vs BM25 vs Hybrid RRF), latency profiling, and reranking depth |
-| **[`docs/experiments.md`](docs/experiments.md)** | Complete empirical report covering all experiments (`EXP-00` through `EXP-06B`) |
-| **[`docs/design_decisions.md`](docs/design_decisions.md)** | Structured logs (*Problem $\rightarrow$ Hypothesis $\rightarrow$ Alternatives $\rightarrow$ Evidence $\rightarrow$ Decision*) |
-| **[`docs/failure_analysis.md`](docs/failure_analysis.md)** | 10-Point Failure Taxonomy, Error Waterfall cascade, and engineering mitigation playbook |
-| **[`docs/troubleshooting.md`](docs/troubleshooting.md)** | Engineering troubleshooting guide, common environment errors, and runtime fixes |
-| **[`docs/limitations.md`](docs/limitations.md)** | Empirical scale ceilings, OCR edge cases, and hardware envelope constraints |
+Non-loopback deployments require `KR_AUTH_MODE=api_key` and at least one entry in `KR_API_KEYS_JSON`.
 
----
-
-## 🛠️ Quick Start & Reproduction
-
-### 1. Installation
-
-Requires **Python 3.11+**.
-
-**Linux / macOS (bash):**
-```bash
-git clone https://github.com/DataScienceEnthusiastic/Knowledge_radar.git
-cd Knowledge_radar
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+```powershell
+docker build -t knowledge-radar:2.0 .
+docker run --rm -p 8000:8000 `
+  -e KR_AUTH_MODE=api_key `
+  -e 'KR_API_KEYS_JSON=[{"key":"replace-with-strong-random-key","principal_id":"alice","tenant_id":"tenant_a","display_name":"Alice"}]' `
+  -e KR_TRUSTED_HOSTS='["localhost","127.0.0.1"]' `
+  knowledge-radar:2.0
 ```
 
-**Windows (PowerShell):**
-```bash
-git clone https://github.com/DataScienceEnthusiastic/Knowledge_radar.git
-cd Knowledge_radar
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+## Tests & Quality Gates
+
+```powershell
+uv run ruff check src tests evaluation scripts --ignore E501
+uv run ruff format --check src tests evaluation scripts
+uv run mypy src/knowledge_radar
+uv run pytest --cov=knowledge_radar --cov-fail-under=70 -v
+uv run pip-audit
 ```
 
-### 2. Run All Automated Tests
-```bash
-pytest tests/ -q
-```
-The same test suite runs in CI on every push and pull request to `main` (Python 3.11 and 3.12) — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+## Evaluation Summary (From Generated Artifacts Only)
 
-### 3. Reproduce the Complete Empirical Evaluation Suite
-```bash
-python evaluation/experiments/run_all.py
-```
-*Executes `EXP-00` through `EXP-06B`, regenerates all raw CSV files in `evaluation/results/`, and renders decision-oriented figures in `evaluation/plots/`.*
+All numbers below are taken directly from [`evaluation/results/latest_validation_report.md`](evaluation/results/latest_validation_report.md) and [`evaluation/results/latest_test_report.md`](evaluation/results/latest_test_report.md) (generated `2026-12-20`, config hash `228ae43a426a6617`, embedding model `BAAI/bge-small-en-v1.5`, dataset `benchmark_v2` hash `497ec067c9fd1547` — **synthetic engineering benchmark, 63 docs / 129 cases**, connected-component split: 66 validation / 63 test):
 
-### 4. Running the Application (Two Independent Deployments)
+| Split | Strategy | Recall@1 (95% CI) | Recall@5 (95% CI) | MRR (95% CI) | nDCG@5 (95% CI) | Abstention F1 | Latency p50/p95/p99 (ms) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Validation (`n=62` answerable) | `hybrid` | 0.8790 [0.8065, 0.9435] | 1.0000 [1.0000, 1.0000] | 0.9651 [0.9301, 0.9919] | 0.9741 [0.9482, 0.9940] | 0.5000 | 10.66 / 14.06 / 15.31 |
+| Validation (`n=62` answerable) | `hybrid_rerank` | 0.9032 [0.8306, 0.9597] | 1.0000 [1.0000, 1.0000] | 0.9758 [0.9435, 1.0000] | 0.9831 [0.9603, 1.0000] | 0.5000 | 13.81 / 21.92 / 34.50 |
+| Locked Test (`n=61` answerable) | `hybrid` | 0.8770 [0.8033, 0.9346] | 1.0000 [1.0000, 1.0000] | 0.9754 [0.9426, 1.0000] | 0.9805 [0.9576, 0.9987] | 1.0000 | 13.13 / 15.85 / 17.98 |
 
-Knowledge Radar is decoupled into two separate interfaces sharing the exact same core engine:
+**Important limitations:**
+- Paired ablations (`hybrid` vs `bm25`, `hybrid` vs `dense`, `hybrid_rerank` vs `hybrid`) all had 95% bootstrap CIs overlapping zero on this small synthetic dataset; do not overclaim superiority.
+- `benchmark_v2` unanswerable sample sizes are very small (3 in validation, 2 in test).
+- **Generation quality evaluation:** `not_run` (no LLM API keys or Ollama instance were available in this environment). No extractive copying is reported as LLM output.
+- See [`docs/evaluation.md`](docs/evaluation.md) and [`evaluation/README.md`](evaluation/README.md) to reproduce.
 
-#### Option A: FastAPI + Executive HTML Dashboard (Localhost)
-Runs the full asynchronous FastAPI backend with custom dark-mode executive UI:
-```bash
-python deployments/fastapi_app/run.py
-# Or: uvicorn deployments.fastapi_app.app:app --reload
-```
-*Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.*
+## API Endpoints
 
-#### Option B: Streamlit App (Localhost & 1-Click Streamlit Cloud)
-Runs the native interactive Streamlit app:
-```bash
-python deployments/streamlit_app/run.py
-# Or: streamlit run deployments/streamlit_app/app.py
-```
-*Open [http://localhost:8501](http://localhost:8501) in your browser.*
-
-**To Deploy on Streamlit Community Cloud (Free 5 GB RAM, No Cost):**
-1. Push this repository to your GitHub.
-2. Go to [share.streamlit.io](https://share.streamlit.io) and click **"New app"**.
-3. Select your repository: `DataScienceEnthusiastic/Knowledge_radar`, Branch: `main`.
-4. Set **Main file path** to: `deployments/streamlit_app/app.py`.
-5. Click **Deploy!** Your app will be live with a permanent public HTTPS URL.
-
----
-
-## 💻 Recommended Local Model for 8GB RAM Laptops
-
-If running without cloud API keys, Knowledge Radar connects seamlessly to local Ollama on CPU:
-
-```bash
-# Recommended for 8GB RAM laptops (Uses ~1.2 GB RAM, 45+ tokens/s)
-ollama run qwen2.5-coder:1.5b
-
-# Or sweet-spot for balanced reasoning (~2.2 GB RAM, 25 tokens/s)
-ollama run qwen2.5-coder:3b
-```
-
----
-
-## Author
-
-**Uday Vijay Diware** — [GitHub](https://github.com/DataScienceEnthusiastic) · [LinkedIn](https://www.linkedin.com/in/uday-diware) · udaydiware@gmail.com
+- `GET /health`, `GET /ready`
+- `POST /api/v1/documents`, `GET /api/v1/documents`, `GET /api/v1/documents/{document_id}`, `DELETE /api/v1/documents/{document_id}`
+- `GET /api/v1/jobs/{job_id}`
+- `POST /api/v1/query`
+- `GET /api/v1/sessions/{session_id}`, `DELETE /api/v1/sessions/{session_id}`
+- `GET /api/v1/providers`
+- `POST /api/v1/reindex`
 
 ## License
 
-Licensed under the Apache License 2.0 — see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE).

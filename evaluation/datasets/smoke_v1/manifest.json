@@ -1,0 +1,8 @@
+{
+  "dataset_name": "smoke_v1",
+  "version": "1.0.0",
+  "dataset_type": "synthetic_smoke",
+  "intended_use": "CI and pipeline sanity checks only; never use for headline quality claims.",
+  "document_count": 4,
+  "case_count": 6
+}

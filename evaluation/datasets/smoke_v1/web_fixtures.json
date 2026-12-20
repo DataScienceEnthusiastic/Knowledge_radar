@@ -1,0 +1,60 @@
+{
+  "pages": [
+    {
+      "title": "Official Pricing Update",
+      "url": "https://docs.example.org/pricing",
+      "snippet": "Pro plan updated to $35.",
+      "body": "Effective March 2025, the Acme Pro developer plan costs $35 per month per user.",
+      "published_at": "2025-03-01"
+    },
+    {
+      "title": "Example Reference",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429",
+      "snippet": "HTTP 429 Too Many Requests.",
+      "body": "The HTTP 429 Too Many Requests response status code indicates the user sent too many requests.",
+      "published_at": "2024-01-10"
+    }
+  ],
+  "temporal_cases": [
+    {
+      "query": "What is the current pricing of Acme Pro?",
+      "should_search_web": true
+    },
+    {
+      "query": "What does HTTP status code 429 mean?",
+      "should_search_web": false
+    },
+    {
+      "query": "Who is the current CEO of ExampleCorp?",
+      "should_search_web": true
+    },
+    {
+      "query": "Explain how a direct current limiter works.",
+      "should_search_web": false
+    }
+  ],
+  "conflict_cases": [
+    {
+      "document_claim": "Acme Pro plan costs $20 per month in 2023.",
+      "web_claim": "Acme Pro plan costs $35 per month in 2025.",
+      "document_date": "2023-01-01",
+      "web_date": "2025-03-01",
+      "is_conflict": true
+    },
+    {
+      "document_claim": "CloudBox revenue reached $100M in 2024.",
+      "web_claim": "TeamDesk subscription costs $12 per user.",
+      "is_conflict": false
+    },
+    {
+      "document_claim": "Service Alpha is approved for production rollout at 50 mg dose.",
+      "web_claim": "Service Alpha is not approved for production rollout at 50 mg dose.",
+      "is_conflict": true
+    },
+    {
+      "document_claim": "Database latency stayed at 12 ms for read queries.",
+      "web_claim": "Read queries achieved 12 ms database latency.",
+      "is_conflict": false
+    }
+  ]
+}

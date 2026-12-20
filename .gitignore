@@ -1,81 +1,33 @@
-# Byte-compiled / optimized / DLL files
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
-
-# C extensions
 *.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# PyInstaller
-*.manifest
-*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-cover/
-
-# Environments
-venv/
+dist/
+build/
 .venv/
+venv/
 env/
-ENV/
-env.bak/
-venv.bak/
 
-# Local databases and stores
-chroma_db/
-demo_output/
-*.db
-*.sqlite3
-*.log
-*.tmp
-Thumbs.db
+# Testing & tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Environment variables & secrets
+# Local secrets & runtime data
 .env
-.env.*
-!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+models/
 
-# Editor directories and files
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
+# OS / editor
 .DS_Store
-scratch/
+Thumbs.db
+.vscode/
+.idea/

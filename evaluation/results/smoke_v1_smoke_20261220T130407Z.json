@@ -1,0 +1,366 @@
+{
+  "timestamp_utc": "2026-12-20T13:04:07.845863+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "62596dd48710504c",
+    "manifest": {
+      "dataset_name": "smoke_v1",
+      "version": "1.0.0",
+      "dataset_type": "synthetic_smoke",
+      "intended_use": "CI and pipeline sanity checks only; never use for headline quality claims.",
+      "document_count": 4,
+      "case_count": 6
+    },
+    "counts": {
+      "documents": 4,
+      "cases": 6,
+      "splits": {
+        "smoke": 6
+      },
+      "categories": {
+        "factual": 1,
+        "exact_identifier": 1,
+        "table": 1,
+        "semantic": 1,
+        "unanswerable": 1,
+        "security_injection": 1
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-20T13:04:07.761992+00:00",
+    "git_commit": "724961e",
+    "dataset_name": "smoke_v1",
+    "dataset_hash": "62596dd48710504c",
+    "split": "smoke",
+    "config_hash": "228ae43a426a6617",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": null,
+    "llm_called": false,
+    "ingestion": {
+      "documents_total": 4,
+      "documents_succeeded": 4,
+      "success_rate": 1.0,
+      "total_ms": 890.52
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_3": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_5": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_10": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "precision_at_5": {
+          "mean": 0.1,
+          "std": 0.1155,
+          "ci_lower": 0.0,
+          "ci_upper": 0.2,
+          "n": 4
+        },
+        "mrr": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "ndcg_at_5": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.5,
+          "std": 0.5774,
+          "ci_lower": 0.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "abstention": {
+          "accuracy": 0.6,
+          "precision": 0.3333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0,
+          "tn": 2
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.086,
+          "p95": 0.695,
+          "p99": 0.817,
+          "mean": 0.235
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 2,
+        "failures_sample": [
+          {
+            "id": "s01",
+            "stage": "context_insufficiency",
+            "query": "What is the Raft leader election timeout range?",
+            "expected": [
+              "smoke_raft.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "s04",
+            "stage": "context_insufficiency",
+            "query": "How many cluster servers must agree to finalize a write in Raft?",
+            "expected": [
+              "smoke_raft.md"
+            ],
+            "retrieved": []
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_3": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "precision_at_5": {
+          "mean": 0.2,
+          "std": 0.0,
+          "ci_lower": 0.2,
+          "ci_upper": 0.2,
+          "n": 4
+        },
+        "mrr": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "ndcg_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "abstention": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 4
+        },
+        "retrieval_latency_ms": {
+          "p50": 8.662,
+          "p95": 10.97,
+          "p99": 11.382,
+          "mean": 9.083
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 0,
+        "failures_sample": []
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_3": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "precision_at_5": {
+          "mean": 0.2,
+          "std": 0.0,
+          "ci_lower": 0.2,
+          "ci_upper": 0.2,
+          "n": 4
+        },
+        "mrr": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "ndcg_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 4
+        },
+        "abstention": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 4
+        },
+        "retrieval_latency_ms": {
+          "p50": 8.637,
+          "p95": 9.824,
+          "p99": 10.031,
+          "mean": 8.763
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 0,
+        "failures_sample": []
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.5,
+        "ci_lower": 0.0,
+        "ci_upper": 1.0,
+        "significant": false,
+        "n": 4
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.5,
+        "ci_lower": 0.0,
+        "ci_upper": 1.0,
+        "significant": false,
+        "n": 4
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 4
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 4
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-20T13:04:07.844865+00:00",
+    "dataset_name": "smoke_v1",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2
+    },
+    "conflict_detection": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2
+    },
+    "fetched_pages": 4,
+    "source_date_coverage": 1.0,
+    "authoritative_source_rate": 1.0
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}

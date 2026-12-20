@@ -1,0 +1,88 @@
+{
+  "pages": [
+    {
+      "title": "Knowledge Radar Pricing Bulletin",
+      "url": "https://docs.knowledge-radar.example/pricing-2025",
+      "snippet": "Pro Developer Plan updated March 2025.",
+      "body": "Effective March 2025, Knowledge Radar Pro Developer Plan pricing is $35 per user per month, replacing the $20 per user per month 2023 price.",
+      "published_at": "2025-03-01"
+    },
+    {
+      "title": "HTTP Status Codes Reference",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status",
+      "snippet": "HTTP response status codes.",
+      "body": "HTTP response status codes indicate whether a specific HTTP request has been successfully completed. 429 indicates Too Many Requests.",
+      "published_at": "2024-05-01"
+    },
+    {
+      "title": "Federal Reserve Rate Announcement",
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary.htm",
+      "snippet": "Target range policy update.",
+      "body": "The Federal Open Market Committee maintained the federal funds target range at 4.25 to 4.50 percent.",
+      "published_at": "2025-01-29"
+    }
+  ],
+  "temporal_cases": [
+    {
+      "query": "What is the latest pricing for Knowledge Radar Pro Developer Plan?",
+      "should_search_web": true
+    },
+    {
+      "query": "Who is the current CEO of Acme Robotics?",
+      "should_search_web": true
+    },
+    {
+      "query": "What is the current interest rate set by the Federal Reserve?",
+      "should_search_web": true
+    },
+    {
+      "query": "What is today stock price for NVDA?",
+      "should_search_web": true
+    },
+    {
+      "query": "Explain HTTP status code 429.",
+      "should_search_web": false
+    },
+    {
+      "query": "Explain semantic versioning rules in software engineering.",
+      "should_search_web": false
+    },
+    {
+      "query": "How does a direct current limiter protect a circuit?",
+      "should_search_web": false
+    },
+    {
+      "query": "According to the document, what was Raft election timeout in 2014?",
+      "should_search_web": false
+    }
+  ],
+  "conflict_cases": [
+    {
+      "document_claim": "Knowledge Radar Pro plan costs $20 per user per month in 2023.",
+      "web_claim": "Knowledge Radar Pro plan costs $35 per user per month in 2025.",
+      "document_date": "2023-01-01",
+      "web_date": "2025-03-01",
+      "is_conflict": true
+    },
+    {
+      "document_claim": "Project Orion reported $120M revenue in 2024.",
+      "web_claim": "WidgetCorp Pro plan costs $15 per user.",
+      "is_conflict": false
+    },
+    {
+      "document_claim": "Compound ZX-4 is approved for clinical trial at 5 mg dose.",
+      "web_claim": "Compound ZX-4 is not approved for clinical trial at 5 mg dose.",
+      "is_conflict": true
+    },
+    {
+      "document_claim": "Compound ZX-4 dosage limit is 5 mg daily.",
+      "web_claim": "Compound ZX-4 dosage limit is 50 mg daily.",
+      "is_conflict": true
+    },
+    {
+      "document_claim": "PostgreSQL MVCC snapshot reads take 14 ms on average.",
+      "web_claim": "Average snapshot reads on PostgreSQL MVCC complete in 14 ms.",
+      "is_conflict": false
+    }
+  ]
+}

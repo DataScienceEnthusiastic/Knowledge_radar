@@ -1,0 +1,528 @@
+{
+  "timestamp_utc": "2026-12-20T13:05:05.512663+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "497ec067c9fd1547",
+    "manifest": {
+      "dataset_name": "benchmark_v2",
+      "version": "2.0.0",
+      "dataset_type": "synthetic_engineering_benchmark",
+      "intended_use": "Ablation, regression, and leakage-free pipeline comparison; NOT independently curated real-world data.",
+      "split_method": "connected_component_source_family_split",
+      "document_count": 63,
+      "case_count": 129,
+      "splits": {
+        "validation": 66,
+        "test": 63
+      },
+      "categories": {
+        "ambiguous": 1,
+        "comparison": 15,
+        "entity-specific": 15,
+        "exact_identifier": 1,
+        "factual": 20,
+        "keyword-heavy": 20,
+        "multi-hop": 15,
+        "ocr_degraded": 1,
+        "security_injection": 1,
+        "semantic": 20,
+        "table": 1,
+        "temporal": 15,
+        "unanswerable": 4
+      }
+    },
+    "counts": {
+      "documents": 63,
+      "cases": 129,
+      "splits": {
+        "test": 63,
+        "validation": 66
+      },
+      "categories": {
+        "keyword-heavy": 20,
+        "entity-specific": 15,
+        "factual": 20,
+        "semantic": 20,
+        "multi-hop": 15,
+        "comparison": 15,
+        "temporal": 15,
+        "table": 1,
+        "ocr_degraded": 1,
+        "security_injection": 1,
+        "ambiguous": 1,
+        "unanswerable": 4,
+        "exact_identifier": 1
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-20T13:05:05.410400+00:00",
+    "git_commit": "724961e",
+    "dataset_name": "benchmark_v2",
+    "dataset_hash": "497ec067c9fd1547",
+    "split": "test",
+    "config_hash": "228ae43a426a6617",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": null,
+    "llm_called": false,
+    "ingestion": {
+      "documents_total": 63,
+      "documents_succeeded": 63,
+      "success_rate": 1.0,
+      "total_ms": 5867.03
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.877,
+          "std": 0.2686,
+          "ci_lower": 0.8033,
+          "ci_upper": 0.9346,
+          "n": 61
+        },
+        "recall_at_3": {
+          "mean": 0.9918,
+          "std": 0.064,
+          "ci_lower": 0.9754,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "precision_at_5": {
+          "mean": 0.2295,
+          "std": 0.0715,
+          "ci_lower": 0.2131,
+          "ci_upper": 0.2492,
+          "n": 61
+        },
+        "mrr": {
+          "mean": 0.9754,
+          "std": 0.109,
+          "ci_lower": 0.9426,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "ndcg_at_5": {
+          "mean": 0.9785,
+          "std": 0.0819,
+          "ci_lower": 0.9563,
+          "ci_upper": 0.9974,
+          "n": 61
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "abstention": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 61
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.18,
+          "p95": 0.281,
+          "p99": 31.61,
+          "mean": 1.486
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 3,
+        "failures_sample": [
+          {
+            "id": "q047",
+            "stage": "ranking",
+            "query": "What approach does PostgreSQL take to prevent obsolete rows from consuming unnecessary disk storage over time?",
+            "expected": [
+              "postgresql_mvcc_vacuum.md"
+            ],
+            "retrieved": [
+              "timescaledb_hypertables.md",
+              "postgresql_mvcc_vacuum.md",
+              "clickhouse_columnar_storage.md",
+              "prometheus_tsdb_gorilla_compression.md",
+              "tls_handshake_crypto_flow.md"
+            ]
+          },
+          {
+            "id": "q050",
+            "stage": "ranking",
+            "query": "How does a columnar database avoid reading unrelated records when executing analytical aggregation queries?",
+            "expected": [
+              "clickhouse_columnar_storage.md"
+            ],
+            "retrieved": [
+              "doc_aurora_database_storage.md",
+              "clickhouse_columnar_storage.md",
+              "sqlite_wal_btree_internals.md",
+              "timescaledb_hypertables.md",
+              "graphql_dataloader_batching.md"
+            ]
+          },
+          {
+            "id": "q054",
+            "stage": "ranking",
+            "query": "Why does vector quantization significantly reduce RAM requirements in massive nearest-neighbor retrieval systems?",
+            "expected": [
+              "doc_vector_database_hnsw_ivf.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "doc_vector_database_hnsw_ivf.md",
+              "doc_kr_architecture.md",
+              "doc_kr_release_notes_2024.md",
+              "ansible_automation_idempotency.md"
+            ]
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 0.8607,
+          "std": 0.2906,
+          "ci_lower": 0.7787,
+          "ci_upper": 0.9344,
+          "n": 61
+        },
+        "recall_at_3": {
+          "mean": 0.9672,
+          "std": 0.1796,
+          "ci_lower": 0.918,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "precision_at_5": {
+          "mean": 0.2295,
+          "std": 0.0715,
+          "ci_lower": 0.2131,
+          "ci_upper": 0.2492,
+          "n": 61
+        },
+        "mrr": {
+          "mean": 0.9527,
+          "std": 0.1805,
+          "ci_lower": 0.9035,
+          "ci_upper": 0.9891,
+          "n": 61
+        },
+        "ndcg_at_5": {
+          "mean": 0.9603,
+          "std": 0.1368,
+          "ci_lower": 0.9237,
+          "ci_upper": 0.9892,
+          "n": 61
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "abstention": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 61
+        },
+        "retrieval_latency_ms": {
+          "p50": 12.751,
+          "p95": 16.139,
+          "p99": 17.062,
+          "mean": 13.054
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 4,
+        "failures_sample": [
+          {
+            "id": "q058",
+            "stage": "ranking",
+            "query": "How does a distributed key-value store maintain full history of modifications to permit retroactive point-in-time watches?",
+            "expected": [
+              "etcd_bbolt_raft_storage.md"
+            ],
+            "retrieved": [
+              "spanner_true_time_concurrency.md",
+              "ceph_crush_map_placement.md",
+              "etcd_bbolt_raft_storage.md",
+              "rust_memory_safety_borrowck.md",
+              "doc_distributed_raft_consensus.md"
+            ]
+          },
+          {
+            "id": "q050",
+            "stage": "ranking",
+            "query": "How does a columnar database avoid reading unrelated records when executing analytical aggregation queries?",
+            "expected": [
+              "clickhouse_columnar_storage.md"
+            ],
+            "retrieved": [
+              "sqlite_wal_btree_internals.md",
+              "clickhouse_vectorized_execution.md",
+              "timescaledb_hypertables.md",
+              "dynamodb_partitioning_gsi.md",
+              "clickhouse_columnar_storage.md"
+            ]
+          },
+          {
+            "id": "q054",
+            "stage": "ranking",
+            "query": "Why does vector quantization significantly reduce RAM requirements in massive nearest-neighbor retrieval systems?",
+            "expected": [
+              "doc_vector_database_hnsw_ivf.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "clickhouse_vectorized_execution.md",
+              "doc_vector_database_hnsw_ivf.md",
+              "doc_kr_architecture.md",
+              "doc_kr_release_notes_2024.md"
+            ]
+          },
+          {
+            "id": "q013",
+            "stage": "ranking",
+            "query": "How many hash slots are used in Redis Cluster for data partitioning?",
+            "expected": [
+              "redis_sentinel_cluster_failover.md"
+            ],
+            "retrieved": [
+              "snowflake_virtual_warehouse.md",
+              "ceph_crush_map_placement.md",
+              "doc_aurora_database_storage.md",
+              "redis_sentinel_cluster_failover.md",
+              "dynamodb_partitioning_gsi.md"
+            ]
+          }
+        ]
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 0.877,
+          "std": 0.2686,
+          "ci_lower": 0.8033,
+          "ci_upper": 0.9346,
+          "n": 61
+        },
+        "recall_at_3": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "precision_at_5": {
+          "mean": 0.2295,
+          "std": 0.0715,
+          "ci_lower": 0.2131,
+          "ci_upper": 0.2492,
+          "n": 61
+        },
+        "mrr": {
+          "mean": 0.9754,
+          "std": 0.109,
+          "ci_lower": 0.9426,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "ndcg_at_5": {
+          "mean": 0.9805,
+          "std": 0.0808,
+          "ci_lower": 0.9576,
+          "ci_upper": 0.9987,
+          "n": 61
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 61
+        },
+        "abstention": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 61
+        },
+        "retrieval_latency_ms": {
+          "p50": 13.131,
+          "p95": 15.845,
+          "p99": 17.981,
+          "mean": 13.282
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 3,
+        "failures_sample": [
+          {
+            "id": "q047",
+            "stage": "ranking",
+            "query": "What approach does PostgreSQL take to prevent obsolete rows from consuming unnecessary disk storage over time?",
+            "expected": [
+              "postgresql_mvcc_vacuum.md"
+            ],
+            "retrieved": [
+              "timescaledb_hypertables.md",
+              "postgresql_mvcc_vacuum.md",
+              "clickhouse_columnar_storage.md",
+              "doc_aurora_database_storage.md",
+              "prometheus_tsdb_gorilla_compression.md"
+            ]
+          },
+          {
+            "id": "q050",
+            "stage": "ranking",
+            "query": "How does a columnar database avoid reading unrelated records when executing analytical aggregation queries?",
+            "expected": [
+              "clickhouse_columnar_storage.md"
+            ],
+            "retrieved": [
+              "sqlite_wal_btree_internals.md",
+              "clickhouse_columnar_storage.md",
+              "timescaledb_hypertables.md",
+              "graphql_dataloader_batching.md",
+              "doc_aurora_database_storage.md"
+            ]
+          },
+          {
+            "id": "q054",
+            "stage": "ranking",
+            "query": "Why does vector quantization significantly reduce RAM requirements in massive nearest-neighbor retrieval systems?",
+            "expected": [
+              "doc_vector_database_hnsw_ivf.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "doc_vector_database_hnsw_ivf.md",
+              "doc_kr_architecture.md",
+              "clickhouse_vectorized_execution.md",
+              "doc_kr_release_notes_2024.md"
+            ]
+          }
+        ]
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 61
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 61
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 61
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": 0.0227,
+        "ci_lower": -0.0115,
+        "ci_upper": 0.0631,
+        "significant": false,
+        "n": 61
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-20T13:05:05.512663+00:00",
+    "dataset_name": "benchmark_v2",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4
+    },
+    "conflict_detection": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2
+    },
+    "fetched_pages": 7,
+    "source_date_coverage": 1.0,
+    "authoritative_source_rate": 1.0
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}
