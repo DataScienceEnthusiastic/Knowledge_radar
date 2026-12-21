@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
@@ -23,7 +24,11 @@ from knowledge_radar.domain.models import (
 from knowledge_radar.errors import ExtractionFailureError, PayloadTooLargeError, SSRFError
 from knowledge_radar.generation.prompts import build_temporal_classifier_messages
 from knowledge_radar.generation.providers import LLMProviderClient
-from knowledge_radar.ingestion.chunking import RegexTokenCounter, chunk_document
+from knowledge_radar.ingestion.chunking import (
+    TokenCounter,
+    chunk_document,
+    resolve_token_counter,
+)
 from knowledge_radar.ingestion.webpage import extract_webpage
 from knowledge_radar.logging import get_logger
 from knowledge_radar.retrieval.bm25 import BM25InvertedIndex
@@ -322,6 +327,7 @@ async def classify_temporal_intent(
             reason=reason,
             method=f"llm:{classifier_client.provider.value}:{classifier_client.model}",
             matched_signals=det.matched_signals,
+            classifier_token_usage=resp.token_usage,
         )
     except Exception as exc:
         logger.warning(
@@ -474,8 +480,17 @@ def compare_claim_texts(
     )
 
 
+@dataclass(frozen=True)
+class _WebChunkEntry:
+    chunk_index: int
+    text: str
+    token_count: int
+    token_count_approximate: bool
+    provenance: Provenance
+
+
 class WebVerifier:
-    """Discovers URLs, fetches full pages safely, chunks them, and ranks chunks relevant to the query."""
+    """Discovers URLs, fetches full pages safely, chunks with tokenizer, and preserves per-chunk provenance."""
 
     def __init__(
         self,
@@ -485,15 +500,22 @@ class WebVerifier:
         max_candidates: int = 3,
         max_extracted_chars: int = 200_000,
         official_domains: frozenset[str] | None = None,
+        token_counter: TokenCounter | None = None,
+        embedding_model: str = "BAAI/bge-small-en-v1.5",
+        cache_dir: str | None = None,
     ) -> None:
         self.search_provider = search_provider
         self.http_client = http_client
         self.max_candidates = max_candidates
         self.max_extracted_chars = max_extracted_chars
         self.official_domains = official_domains
+        self.token_counter = token_counter
+        self.embedding_model = embedding_model
+        self.cache_dir = cache_dir
+        self._last_chunk_evidence: dict[str, list[_WebChunkEntry]] = {}
 
     def discover_and_fetch(self, query: str) -> tuple[list[WebSource], list[str]]:
-        """Run search discovery with minimized query, fetch full pages safely, and pick relevant chunks."""
+        """Run search discovery with minimized query, fetch full pages safely, and keep per-chunk metadata."""
         warnings: list[str] = []
         search_query = sanitize_search_query(query)
         if not search_query:
@@ -502,8 +524,19 @@ class WebVerifier:
         if not candidates:
             return [], ["Web search returned no candidate URLs."]
 
+        active_counter: TokenCounter
+        if self.token_counter is not None:
+            active_counter = self.token_counter
+        else:
+            active_counter, tok_warn = resolve_token_counter(
+                model_name=self.embedding_model,
+                cache_dir=self.cache_dir,
+                allow_approximate=True,
+            )
+            if tok_warn is not None:
+                warnings.append(tok_warn.message)
+
         sources: list[WebSource] = []
-        counter = RegexTokenCounter()
         for cand in candidates:
             try:
                 extracted = extract_webpage(
@@ -515,55 +548,81 @@ class WebVerifier:
                 warnings.append(f"Skipped candidate URL '{cand.url}': {exc.message}")
                 continue
             warnings.extend(w.message for w in extracted.warnings)
+            doc_id = f"web_{extracted.content_hash[:12]}"
             draft_chunks = chunk_document(
                 extracted,
-                document_id=f"web_{extracted.content_hash[:12]}",
+                document_id=doc_id,
                 document_version_id=extracted.content_hash[:12],
                 target_tokens=300,
                 max_tokens=450,
                 overlap_tokens=40,
-                token_counter=counter,
+                token_counter=active_counter,
+                embedding_model=self.embedding_model,
+                cache_dir=self.cache_dir,
             )
             if not draft_chunks:
                 warnings.append(f"Candidate URL '{cand.url}' yielded no static article text.")
                 continue
 
-            # Rank chunks across the entire page so relevant facts near the end are not truncated away.
             bm25 = BM25InvertedIndex.build([d.text for d in draft_chunks])
             top_hits = bm25.search(query, top_k=3)
-            if top_hits:
-                selected_chunks = [draft_chunks[idx].text for idx, _score in top_hits]
-            else:
-                selected_chunks = [draft_chunks[0].text]
-            selected_text = "\n\n".join(selected_chunks).strip()
+            chosen_drafts = (
+                [draft_chunks[idx] for idx, _score in top_hits] if top_hits else [draft_chunks[0]]
+            )
+            selected_text = "\n\n".join(d.text for d in chosen_drafts).strip()
 
+            fetched_url = str(extracted.metadata.get("fetched_url") or cand.url)
             final_url = str(
                 extracted.metadata.get("final_url") or extracted.canonical_url or cand.url
             )
             canonical = extracted.canonical_url or final_url
+            claimed_canonical_raw = extracted.metadata.get("claimed_canonical_url")
+            claimed_canonical = str(claimed_canonical_raw) if claimed_canonical_raw else None
             # Authority is always evaluated against the validated fetched host, never a claimed canonical tag.
             authority = classify_source_authority(
                 final_url,
                 configured_official_domains=self.official_domains,
             )
-            sources.append(
-                WebSource(
-                    url=cand.url,
-                    canonical_url=canonical,
-                    fetched_url=str(extracted.metadata.get("fetched_url") or cand.url),
-                    final_url=final_url,
-                    claimed_canonical_url=extracted.metadata.get("claimed_canonical_url"),
-                    title=extracted.title or cand.title,
-                    snippet=cand.snippet,
-                    content=selected_text,
-                    published_at=extracted.published_at,
-                    modified_at=extracted.modified_at,
-                    fetched_at=extracted.fetched_at or datetime.now(UTC).isoformat(),
-                    authority=authority,
-                    content_hash=extracted.content_hash,
-                    warnings=[w.message for w in extracted.warnings],
-                )
+            src = WebSource(
+                url=cand.url,
+                canonical_url=canonical,
+                fetched_url=fetched_url,
+                final_url=final_url,
+                claimed_canonical_url=claimed_canonical,
+                title=extracted.title or cand.title,
+                snippet=cand.snippet,
+                content=selected_text,
+                published_at=extracted.published_at,
+                modified_at=extracted.modified_at,
+                fetched_at=extracted.fetched_at or datetime.now(UTC).isoformat(),
+                authority=authority,
+                content_hash=extracted.content_hash,
+                warnings=[w.message for w in extracted.warnings],
             )
+            self._last_chunk_evidence[src.content_hash] = [
+                _WebChunkEntry(
+                    chunk_index=d.chunk_index,
+                    text=d.text,
+                    token_count=d.token_count,
+                    token_count_approximate=active_counter.is_approximate,
+                    provenance=d.provenance.model_copy(
+                        update={
+                            "canonical_url": final_url,
+                            "fetched_url": fetched_url,
+                            "claimed_canonical_url": claimed_canonical,
+                            "web_content_hash": src.content_hash,
+                            "authority": authority,
+                            "token_count_approximate": active_counter.is_approximate,
+                            "extraction_method": "web_fetch",
+                        }
+                    ),
+                )
+                for d in chosen_drafts
+            ]
+            if len(self._last_chunk_evidence) > 64:
+                oldest_key = next(iter(self._last_chunk_evidence))
+                self._last_chunk_evidence.pop(oldest_key, None)
+            sources.append(src)
 
         authority_rank = {
             SourceAuthority.OFFICIAL: 3,
@@ -576,6 +635,46 @@ class WebVerifier:
             reverse=True,
         )
         return sources, warnings
+
+    def to_evidence_items_from_chunks(
+        self,
+        sources: list[WebSource],
+        *,
+        start_index: int = 1,
+        max_tokens_per_source: int = 900,
+    ) -> list[EvidenceItem]:
+        """Emit one EvidenceItem per selected web chunk preserving section and offset provenance."""
+        items: list[EvidenceItem] = []
+        cursor = start_index
+        for src in sources:
+            chunk_entries = self._last_chunk_evidence.get(src.content_hash)
+            if not chunk_entries:
+                items.extend(
+                    WebVerifier.to_evidence_items(
+                        [src], start_index=cursor, max_tokens_per_source=max_tokens_per_source
+                    )
+                )
+                cursor = start_index + len(items)
+                continue
+            used = 0
+            for entry in chunk_entries:
+                if used > 0 and used + entry.token_count > max_tokens_per_source:
+                    break
+                items.append(
+                    EvidenceItem(
+                        evidence_id=f"E{cursor}",
+                        chunk_id=f"webchk_{src.content_hash[:12]}_{entry.chunk_index:03d}",
+                        document_id=entry.provenance.document_id,
+                        text=entry.text,
+                        token_count=entry.token_count,
+                        token_count_approximate=entry.token_count_approximate,
+                        is_web=True,
+                        provenance=entry.provenance,
+                    )
+                )
+                used += entry.token_count
+                cursor += 1
+        return items
 
     @staticmethod
     def to_evidence_items(
@@ -596,6 +695,10 @@ class WebVerifier:
                 source_type=SourceType.WEBPAGE,
                 source_label=src.title,
                 canonical_url=src.final_url or src.canonical_url,
+                fetched_url=src.fetched_url or src.url,
+                claimed_canonical_url=src.claimed_canonical_url,
+                web_content_hash=src.content_hash,
+                token_count_approximate=True,
                 page_number=1,
                 parser_name="bs4_html",
                 parser_version="3.1.0",
@@ -613,6 +716,7 @@ class WebVerifier:
                     document_id=prov.document_id,
                     text=text,
                     token_count=token_count,
+                    token_count_approximate=True,
                     is_web=True,
                     provenance=prov,
                 )

@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.evaluation
 def test_datasets_valid_and_leak_free() -> None:
-    for name in ("smoke_v1", "benchmark_v2"):
+    for name in ("smoke_v1", "benchmark_v2", "benchmark_v3"):
         res = validate_dataset(ROOT / "evaluation" / "datasets" / name)
         assert res["valid"], f"{name} invalid: {res['errors']}"
 
@@ -267,12 +267,24 @@ def test_evaluation_run_repository_and_readme_check(tmp_path: Path) -> None:
             encoding="utf-8",
         )
     readme = tmp_path / "README.md"
+    eval_doc = tmp_path / "docs" / "evaluation.md"
+    eval_doc.parent.mkdir()
     readme.write_text("stale readme", encoding="utf-8")
-    ok, errs = check_readme_consistency(readme, res_dir)
-    assert not ok and errs
-    readme.write_text("1111222233334444 aaaabbbbccccdddd 0.9500 0.9100 0.7500", encoding="utf-8")
-    ok2, errs2 = check_readme_consistency(readme, res_dir)
+    eval_doc.write_text("stale eval doc", encoding="utf-8")
+    ok, errs = check_readme_consistency(readme, res_dir, eval_doc_path=eval_doc)
+    assert (
+        not ok and any("README" in e for e in errs) and any("docs/evaluation.md" in e for e in errs)
+    )
+    synced = "2.0.0-rc1 1111222233334444 aaaabbbbccccdddd 0.9500 0.9100 0.7500 not_run"
+    readme.write_text(synced, encoding="utf-8")
+    eval_doc.write_text(synced, encoding="utf-8")
+    ok2, errs2 = check_readme_consistency(readme, res_dir, eval_doc_path=eval_doc)
     assert ok2 and not errs2
+    eval_doc.write_text(
+        "2.0.0-rc1 1111222233334444 aaaabbbbccccdddd 0.9999 0.9100 0.7500 not_run", encoding="utf-8"
+    )
+    ok3, errs3 = check_readme_consistency(readme, res_dir, eval_doc_path=eval_doc)
+    assert not ok3 and any("0.9500" in e for e in errs3)
 
 
 @pytest.mark.slow

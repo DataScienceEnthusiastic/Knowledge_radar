@@ -56,7 +56,7 @@ def _word_shingles(text: str, k: int = 5) -> set[str]:
 
 
 def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
-    """Validate dataset manifest, case schemas, source existence, and split leakage."""
+    """Validate dataset manifest, nested/binary documents, case schemas, and split leakage."""
     errors: list[str] = []
     manifest_path = dataset_dir / "manifest.json"
     cases_path = dataset_dir / "cases.jsonl"
@@ -70,7 +70,7 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
         return {"valid": False, "errors": [f"Missing {docs_dir}"], "counts": {}}
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    doc_files = {p.name for p in docs_dir.iterdir() if p.is_file()}
+    doc_files_rel = {p.relative_to(docs_dir).as_posix() for p in docs_dir.rglob("*") if p.is_file()}
     cases = load_cases(cases_path)
 
     seen_ids: set[str] = set()
@@ -95,7 +95,7 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
         split_queries.setdefault(split, []).append(str(case.get("query", "")))
 
         for src in case.get("relevant_sources", []):
-            if src not in doc_files:
+            if src not in doc_files_rel:
                 errors.append(f"Case {cid} references missing document '{src}'")
             split_sources.setdefault(split, set()).add(src)
 
@@ -104,14 +104,12 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
         if not case.get("answerable") and case.get("relevant_sources"):
             errors.append(f"Unanswerable case {cid} must not specify relevant_sources")
 
-    # Check source-family leakage between validation and test splits.
     val_sources = split_sources.get("validation", set())
     test_sources = split_sources.get("test", set())
     source_overlap = sorted(val_sources & test_sources)
     if source_overlap:
         errors.append(f"Document leakage across validation/test splits: {source_overlap}")
 
-    # Check near-duplicate query leakage between validation and test.
     val_shingles = [(q, _word_shingles(q, k=4)) for q in split_queries.get("validation", [])]
     for t_q in split_queries.get("test", []):
         t_sh = _word_shingles(t_q, k=4)
@@ -123,15 +121,24 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
                         f"Near-duplicate query leakage ({jacc:.2f}): val={v_q!r} vs test={t_q!r}"
                     )
 
-    if manifest.get("document_count") != len(doc_files):
+    if manifest.get("document_count") != len(doc_files_rel):
         errors.append(
             f"Manifest document_count ({manifest.get('document_count')}) "
-            f"!= actual ({len(doc_files)})"
+            f"!= actual ({len(doc_files_rel)})"
         )
     if manifest.get("case_count") != len(cases):
         errors.append(
             f"Manifest case_count ({manifest.get('case_count')}) != actual ({len(cases)})"
         )
+
+    conv_count = 0
+    conv_path = dataset_dir / "conversation_cases.jsonl"
+    if conv_path.is_file():
+        conv_count = len(load_cases(conv_path))
+    iso_count = 0
+    iso_path = dataset_dir / "tenant_isolation_cases.jsonl"
+    if iso_path.is_file():
+        iso_count = len(load_cases(iso_path))
 
     return {
         "valid": not errors,
@@ -139,8 +146,10 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
         "dataset_hash": compute_dataset_hash(dataset_dir),
         "manifest": manifest,
         "counts": {
-            "documents": len(doc_files),
+            "documents": len(doc_files_rel),
             "cases": len(cases),
+            "conversation_cases": conv_count,
+            "tenant_isolation_cases": iso_count,
             "splits": split_counts,
             "categories": category_counts,
         },

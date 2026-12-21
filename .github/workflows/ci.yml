@@ -43,7 +43,7 @@ jobs:
 
       - name: Evaluation dataset validation
         run: |
-          uv run python -c "from pathlib import Path; from evaluation.datasets.validate import validate_dataset; import sys; [sys.exit(1) for p in ('evaluation/datasets/smoke_v1', 'evaluation/datasets/benchmark_v2') if not validate_dataset(Path(p))['valid']]"
+          uv run python -c "from pathlib import Path; from evaluation.datasets.validate import validate_dataset; import sys; [sys.exit(1) for p in ('evaluation/datasets/smoke_v1', 'evaluation/datasets/benchmark_v2', 'evaluation/datasets/benchmark_v3') if not validate_dataset(Path(p))['valid']]"
 
       - name: README and report metric consistency
         run: uv run python -m evaluation.report --check-readme

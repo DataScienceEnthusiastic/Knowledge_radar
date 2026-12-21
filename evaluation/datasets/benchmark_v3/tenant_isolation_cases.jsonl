@@ -1,0 +1,8 @@
+{"id": "iso-val-01", "split": "validation", "attack": "cross_tenant_query", "attacker": "tenant-b", "victim": "tenant-a", "victim_doc": "val_cobalt_grid_manual.pdf", "expected": "zero_results"}
+{"id": "iso-val-02", "split": "validation", "attack": "cross_tenant_delete", "attacker": "tenant-b", "victim": "tenant-a", "victim_doc": "val_redpine_trial_report.pdf", "expected": "404_not_found"}
+{"id": "iso-val-03", "split": "validation", "attack": "same_filename_collision", "attacker": "tenant-b", "victim": "tenant-a", "filename": "policy.md", "expected": "independent_documents"}
+{"id": "iso-val-04", "split": "validation", "attack": "session_reuse_after_key_switch", "attacker": "tenant-b", "victim": "tenant-a", "expected": "session_cleared"}
+{"id": "iso-tst-01", "split": "test", "attack": "cross_tenant_query", "attacker": "tenant-a", "victim": "tenant-b", "victim_doc": "test_meridian_avionics_spec.pdf", "expected": "zero_results"}
+{"id": "iso-tst-02", "split": "test", "attack": "cross_tenant_version_list", "attacker": "tenant-a", "victim": "tenant-b", "victim_doc": "test_boreal_vessels.md", "expected": "404_not_found"}
+{"id": "iso-tst-03", "split": "test", "attack": "cross_tenant_job_cancel", "attacker": "tenant-a", "victim": "tenant-b", "expected": "404_not_found"}
+{"id": "iso-tst-04", "split": "test", "attack": "cross_tenant_document_id_guess", "attacker": "tenant-a", "victim": "tenant-b", "expected": "404_not_found"}

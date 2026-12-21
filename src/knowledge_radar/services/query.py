@@ -12,6 +12,7 @@ from knowledge_radar.domain.enums import (
     ProviderId,
     QueryStatus,
     VerificationMode,
+    VerificationPolicy,
     VerificationStatus,
 )
 from knowledge_radar.domain.models import (
@@ -32,10 +33,15 @@ from knowledge_radar.errors import (
     ValidationError,
 )
 from knowledge_radar.generation.citations import validate_citations
-from knowledge_radar.generation.prompts import build_rag_messages
+from knowledge_radar.generation.prompts import build_rag_messages, build_revision_messages
 from knowledge_radar.generation.providers import LLMProviderClient, build_provider_client
 from knowledge_radar.generation.router import LLMRouter
-from knowledge_radar.generation.verification import ClaimVerifier, LLMClaimVerifier, verify_answer
+from knowledge_radar.generation.verification import (
+    ClaimVerifier,
+    LLMClaimVerifier,
+    sum_token_usages,
+    verify_answer,
+)
 from knowledge_radar.ingestion.chunking import split_sentences
 from knowledge_radar.retrieval.hybrid import HybridRetriever
 from knowledge_radar.services.sessions import SessionService, rewrite_followup_query
@@ -279,7 +285,7 @@ class QueryService:
             )
             latencies.web_fetch = round((time.perf_counter() - web_started) * 1000.0, 3)
             warnings.extend(web_warnings)
-            web_evidence = WebVerifier.to_evidence_items(
+            web_evidence = self.web_verifier.to_evidence_items_from_chunks(
                 web_sources,
                 start_index=len(retrieval_out.evidence) + 1,
             )
@@ -403,6 +409,12 @@ class QueryService:
         warnings.extend(router_warnings)
 
         verification_started = time.perf_counter()
+        stage_usage = {
+            "generation": llm_response.token_usage,
+        }
+        if temporal_decision.method.startswith("llm:"):
+            stage_usage["temporal_classifier"] = temporal_decision.classifier_token_usage
+
         cleaned_answer, citations, invalid_tokens = validate_citations(
             llm_response.text, all_evidence, strip_invalid=True
         )
@@ -424,14 +436,63 @@ class QueryService:
             verifier=active_verifier,
         )
         if invalid_tokens:
-            # Ensure stripped invalid citations stay tracked in VerificationResult.
             verification.invalid_citations = list(invalid_tokens)
             verification.status = VerificationStatus.UNVERIFIED_CLAIMS
+        policy = self.settings.verification_policy
+        verification.policy_applied = policy.value
         flagged_claims = [
             c
             for c in verification.claims
             if c.status in (ClaimStatus.UNSUPPORTED, ClaimStatus.CONTRADICTED)
         ]
+
+        # Strict verification policy: warn (default), revise (1 bounded pass), or abstain.
+        first_verif_usage = verification.token_usage
+        has_verif_failure = bool(invalid_tokens or flagged_claims)
+        if policy == VerificationPolicy.REVISE and has_verif_failure:
+            reasons = [*(f"Invalid citation {t}" for t in invalid_tokens)]
+            reasons.extend(f"{c.status.value}: {c.reason}" for c in flagged_claims)
+            rev_messages = build_revision_messages(
+                question=rewrite.rewritten_query,
+                draft_answer=cleaned_answer,
+                flagged_reasons=reasons,
+                evidence=all_evidence,
+            )
+            try:
+                rev_response, rev_warnings = await self.llm_router.complete(
+                    primary_client,
+                    rev_messages,
+                    max_tokens=self.settings.llm_max_output_tokens,
+                )
+                warnings.extend(rev_warnings)
+                stage_usage["revision"] = rev_response.token_usage
+                cleaned_answer, citations, invalid_tokens = validate_citations(
+                    rev_response.text, all_evidence, strip_invalid=True
+                )
+                verification = await verify_answer(
+                    answer_text=rev_response.text,
+                    evidence=all_evidence,
+                    verifier=active_verifier,
+                )
+                if invalid_tokens:
+                    verification.invalid_citations = list(invalid_tokens)
+                    verification.status = VerificationStatus.UNVERIFIED_CLAIMS
+                verification.policy_applied = policy.value
+                verification.revised = True
+                verification.token_usage = sum_token_usages(
+                    [first_verif_usage, verification.token_usage]
+                )
+                llm_response = rev_response
+                flagged_claims = [
+                    c
+                    for c in verification.claims
+                    if c.status in (ClaimStatus.UNSUPPORTED, ClaimStatus.CONTRADICTED)
+                ]
+            except Exception as exc:
+                warnings.append(f"Bounded revision skipped due to provider error: {exc}")
+
+        if active_verifier is not None:
+            stage_usage["verification"] = verification.token_usage
         if active_verifier is not None and flagged_claims:
             warnings.append(
                 f"Claim verifier flagged {len(flagged_claims)} unsupported/contradicted claim(s)."
@@ -439,10 +500,22 @@ class QueryService:
         latencies.verification = round((time.perf_counter() - verification_started) * 1000.0, 3)
 
         status = QueryStatus.ANSWERED
-        if llm_response.finish_reason == "length":
+        abstention_reason: str | None = None
+        if policy == VerificationPolicy.ABSTAIN and (invalid_tokens or flagged_claims):
+            status = QueryStatus.INSUFFICIENT_EVIDENCE
+            verification.status = VerificationStatus.INSUFFICIENT_EVIDENCE
+            abstention_reason = (
+                "Strict verification policy abstained because material claims were unsupported, "
+                "contradicted, or cited invalid evidence."
+            )
+            cleaned_answer = (
+                f"Insufficient verified evidence to answer reliably. {abstention_reason}"
+            )
+        elif llm_response.finish_reason == "length":
             status = QueryStatus.PARTIAL_TRUNCATED
             warnings.append("Model output was truncated (finish_reason='length').")
 
+        total_usage = sum_token_usages(list(stage_usage.values()))
         latencies.total = round((time.perf_counter() - t_total) * 1000.0, 3)
         turn = TurnRecord(
             turn_id=f"trn_{uuid.uuid4().hex[:16]}",
@@ -460,7 +533,7 @@ class QueryService:
             model=llm_response.model,
             finish_reason=llm_response.finish_reason,
             verification_status=verification.status,
-            token_usage=llm_response.token_usage,
+            token_usage=total_usage,
             latencies_ms=latencies,
         )
         self.session_service.record_turn(turn)
@@ -484,7 +557,9 @@ class QueryService:
             provider=llm_response.provider,
             model=llm_response.model,
             finish_reason=llm_response.finish_reason,
-            token_usage=llm_response.token_usage,
+            token_usage=total_usage,
+            stage_token_usage=stage_usage,
             latencies_ms=latencies,
+            abstention_reason=abstention_reason,
             warnings=warnings,
         )

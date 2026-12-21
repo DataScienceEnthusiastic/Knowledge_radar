@@ -50,7 +50,11 @@ class SlidingWindowRateLimiter:
 
 
 class TenantUsageTracker:
-    """Bounded per-tenant concurrency and rolling-minute token budget tracker."""
+    """Atomic single-process per-tenant concurrency and pre-reserved token-budget tracker.
+
+    NOTE: This limiter is process-local. Multi-worker deployments require a shared store
+    (e.g., Redis or SQLite transactional ledger) to enforce global cross-worker budgets.
+    """
 
     def __init__(
         self,
@@ -63,10 +67,13 @@ class TenantUsageTracker:
         self.max_tokens_per_minute = max_tokens_per_minute
         self.max_tenants = max_tenants
         self._inflight: OrderedDict[str, int] = OrderedDict()
+        self._reserved: OrderedDict[str, int] = OrderedDict()
         self._tokens: OrderedDict[str, deque[tuple[float, int]]] = OrderedDict()
         self._lock = threading.Lock()
 
-    def acquire_query_slot(self, tenant_id: str) -> None:
+    def reserve_query_budget(self, tenant_id: str, estimated_tokens: int) -> int:
+        """Reserve concurrency slot AND estimated tokens upfront before calling LLM providers."""
+        reserve = max(1, int(estimated_tokens))
         now = time.monotonic()
         cutoff = now - 60.0
         with self._lock:
@@ -77,9 +84,12 @@ class TenantUsageTracker:
                     tok_bucket.popleft()
                 used_tokens = sum(t for _, t in tok_bucket)
                 self._tokens.move_to_end(tenant_id)
-            if used_tokens >= self.max_tokens_per_minute:
+
+            inflight_reserved = self._reserved.get(tenant_id, 0)
+            if used_tokens + inflight_reserved + reserve > self.max_tokens_per_minute:
                 raise RateLimitError(
-                    f"Tenant token budget exceeded ({self.max_tokens_per_minute} tokens/min)."
+                    f"Tenant token budget exceeded ({self.max_tokens_per_minute} tokens/min, "
+                    f"used={used_tokens}, reserved={inflight_reserved}, requested={reserve})."
                 )
             current = self._inflight.get(tenant_id, 0)
             if current >= self.max_concurrent:
@@ -88,25 +98,53 @@ class TenantUsageTracker:
                 )
             if tenant_id not in self._inflight and len(self._inflight) >= self.max_tenants:
                 self._inflight.popitem(last=False)
+                self._reserved.popitem(last=False)
             self._inflight[tenant_id] = current + 1
+            self._reserved[tenant_id] = inflight_reserved + reserve
             self._inflight.move_to_end(tenant_id)
+            self._reserved.move_to_end(tenant_id)
+        return reserve
 
-    def release_query_slot(self, tenant_id: str, tokens_used: int | None = None) -> None:
+    def release_query_budget(
+        self,
+        tenant_id: str,
+        *,
+        reserved_tokens: int,
+        actual_tokens: int | None,
+        fallback_estimate_tokens: int | None = None,
+    ) -> None:
+        """Release slot and reconcile reserved tokens against actual usage or conservative estimate."""
         now = time.monotonic()
+        billed = (
+            int(actual_tokens)
+            if actual_tokens is not None and actual_tokens >= 0
+            else int(
+                fallback_estimate_tokens
+                if fallback_estimate_tokens is not None
+                else reserved_tokens
+            )
+        )
         with self._lock:
             current = self._inflight.get(tenant_id, 0)
             if current <= 1:
                 self._inflight.pop(tenant_id, None)
             else:
                 self._inflight[tenant_id] = current - 1
-            if tokens_used and tokens_used > 0:
+
+            rem_reserved = self._reserved.get(tenant_id, 0) - reserved_tokens
+            if rem_reserved <= 0:
+                self._reserved.pop(tenant_id, None)
+            else:
+                self._reserved[tenant_id] = rem_reserved
+
+            if billed > 0:
                 bucket = self._tokens.get(tenant_id)
                 if bucket is None:
                     while len(self._tokens) >= self.max_tenants:
                         self._tokens.popitem(last=False)
                     bucket = deque()
                     self._tokens[tenant_id] = bucket
-                bucket.append((now, int(tokens_used)))
+                bucket.append((now, billed))
 
 
 def get_container(request: Request) -> AppContainer:

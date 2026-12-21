@@ -223,8 +223,17 @@ async def run_query(
     container: AppContainer = Depends(get_container),
 ) -> QueryResponse:
     tracker: TenantUsageTracker = request.app.state.usage_tracker
-    tracker.acquire_query_slot(principal.tenant_id)
+    # Reserve conservative estimate upfront so racing requests cannot overshoot tenant token budget.
+    est_reserve = min(
+        container.settings.max_tokens_per_minute_per_tenant,
+        max(
+            len(body.query) // 4 + container.settings.llm_max_output_tokens,
+            container.settings.estimated_tokens_reserve_per_query,
+        ),
+    )
+    reserved = tracker.reserve_query_budget(principal.tenant_id, est_reserve)
     tokens_used: int | None = None
+    fallback_est: int | None = None
     try:
         result = await container.query_service.answer(
             principal,
@@ -237,8 +246,20 @@ async def run_query(
             allow_web_search=body.allow_web_search,
         )
         tokens_used = result.token_usage.total_tokens
+        if result.status.value == "insufficient_evidence" and result.provider is None:
+            fallback_est = 0
+        elif tokens_used is None:
+            fallback_est = max(1, (len(body.query) + len(result.answer)) // 4)
+    except Exception:
+        fallback_est = 0
+        raise
     finally:
-        tracker.release_query_slot(principal.tenant_id, tokens_used=tokens_used)
+        tracker.release_query_budget(
+            principal.tenant_id,
+            reserved_tokens=reserved,
+            actual_tokens=tokens_used,
+            fallback_estimate_tokens=fallback_est,
+        )
     return QueryResponse(
         status=result.status,
         answer=result.answer,
@@ -256,6 +277,7 @@ async def run_query(
         model=result.model,
         finish_reason=result.finish_reason,
         token_usage=result.token_usage,
+        stage_token_usage=result.stage_token_usage,
         latencies_ms=result.latencies_ms,
         abstention_reason=result.abstention_reason,
         warnings=result.warnings,

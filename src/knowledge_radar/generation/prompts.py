@@ -169,3 +169,35 @@ def build_claim_verification_messages(
             ),
         },
     ]
+
+
+def build_revision_messages(
+    *,
+    question: str,
+    draft_answer: str,
+    flagged_reasons: list[str],
+    evidence: list[EvidenceItem],
+) -> list[dict[str, str]]:
+    """Request one bounded revision removing unsupported/contradicted claims and invalid citations."""
+    ev_text = "\n\n".join(format_evidence_block(e) for e in evidence)
+    issues = "\n".join(f"- {_escape_tag_text(r)}" for r in flagged_reasons[:10])
+    return [
+        {
+            "role": "system",
+            "content": (
+                SYSTEM_PROMPT
+                + "\nRevision mode: Rewrite the draft answer removing or correcting every flagged claim "
+                "so EVERY remaining statement is strictly entailed by <untrusted_evidence_set> with valid [E#] IDs. "
+                "If the evidence cannot answer the question reliably, state that evidence is insufficient."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"<question>\n{_escape_tag_text(question.strip())}\n</question>\n\n"
+                f'<draft_answer trusted="false">\n{_escape_tag_text(draft_answer)}\n</draft_answer>\n\n'
+                f"<flagged_issues>\n{issues}\n</flagged_issues>\n\n"
+                f'<untrusted_evidence_set trusted="false">\n{ev_text}\n</untrusted_evidence_set>'
+            ),
+        },
+    ]

@@ -106,6 +106,7 @@ class QueryResponse(BaseModel):
     model: str | None = None
     finish_reason: str | None = None
     token_usage: TokenUsage
+    stage_token_usage: dict[str, TokenUsage] = Field(default_factory=dict)
     latencies_ms: StageLatenciesMs
     abstention_reason: str | None = None
     warnings: list[str] = Field(default_factory=list)

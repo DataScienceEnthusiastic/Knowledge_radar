@@ -87,3 +87,9 @@ class ConflictStatus(StrEnum):
 class VerificationMode(StrEnum):
     NONE = "none"
     LLM = "llm"
+
+
+class VerificationPolicy(StrEnum):
+    WARN = "warn"
+    REVISE = "revise"
+    ABSTAIN = "abstain"

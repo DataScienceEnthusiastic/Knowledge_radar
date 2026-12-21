@@ -80,10 +80,12 @@ def build_container(
     session_repo = SessionRepository(db, ttl_seconds=cfg.session_ttl_seconds)
     job_repo = JobRepository(db)
 
+    expected_checksums = cfg.parsed_embedding_checksums()
     emb_provider: EmbeddingProvider = embedding_provider or FastEmbedProvider(
         model_name=cfg.embedding_model,
         model_version=cfg.embedding_version,
         cache_dir=cfg.embedding_cache_dir,
+        expected_checksums=expected_checksums,
     )
     active_reranker: RerankerProvider | None = reranker
     if active_reranker is None and cfg.reranker_enabled:
@@ -110,6 +112,9 @@ def build_container(
         search_provider=search,
         http_client=safe_http,
         max_candidates=cfg.web_max_candidates,
+        token_counter=token_counter,
+        embedding_model=cfg.embedding_model,
+        cache_dir=cfg.embedding_cache_dir,
     )
     ingestion_service = IngestionService(
         settings=cfg,

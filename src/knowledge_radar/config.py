@@ -13,7 +13,7 @@ from typing import Any
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from knowledge_radar.domain.enums import AuthMode, ProviderId, VerificationMode
+from knowledge_radar.domain.enums import AuthMode, ProviderId, VerificationMode, VerificationPolicy
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
 
@@ -123,6 +123,8 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_version: str = "fastembed-1"
     embedding_cache_dir: str | None = None
+    # Optional JSON mapping of filename -> expected SHA-256 hex digest for cached model verification.
+    embedding_checksums_json: str = "{}"
     reranker_enabled: bool = False
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
     reranker_candidate_k: int = Field(default=15, ge=1, le=100)
@@ -180,6 +182,7 @@ class Settings(BaseSettings):
 
     # Temporal & verification
     verification_mode: VerificationMode = VerificationMode.NONE
+    verification_policy: VerificationPolicy = VerificationPolicy.WARN
     enable_temporal_llm_classifier: bool = False
 
     # Web verification
@@ -200,6 +203,7 @@ class Settings(BaseSettings):
     rate_limit_requests_per_minute: int = Field(default=60, ge=1, le=10_000)
     max_concurrent_queries_per_tenant: int = Field(default=4, ge=1, le=64)
     max_tokens_per_minute_per_tenant: int = Field(default=120_000, ge=1000, le=10_000_000)
+    estimated_tokens_reserve_per_query: int = Field(default=2400, ge=64, le=64_000)
 
     enable_diagnostics: bool = True
     log_level: str = "INFO"
@@ -242,7 +246,29 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "KR_CUSTOM_LLM_BASE_URL must use HTTPS unless KR_ALLOW_LOCAL_CUSTOM_PROVIDER=true."
                 )
+        self.parsed_embedding_checksums()
         return self
+
+    def parsed_embedding_checksums(self) -> dict[str, str]:
+        try:
+            data = json.loads(self.embedding_checksums_json or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid KR_EMBEDDING_CHECKSUMS_JSON: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError("KR_EMBEDDING_CHECKSUMS_JSON must be a JSON object.")
+        out: dict[str, str] = {}
+        for filename, digest in data.items():
+            if not isinstance(filename, str) or not isinstance(digest, str):
+                raise ValueError(
+                    "KR_EMBEDDING_CHECKSUMS_JSON entries must map filename to SHA-256."
+                )
+            cleaned = digest.strip().lower()
+            if len(cleaned) != 64 or any(ch not in "0123456789abcdef" for ch in cleaned):
+                raise ValueError(
+                    f"Invalid SHA-256 digest for '{filename}' in KR_EMBEDDING_CHECKSUMS_JSON."
+                )
+            out[filename] = cleaned
+        return out
 
     def allowed_models_for(self, provider: ProviderId) -> frozenset[str]:
         allowed = set(self.model_allowlist.get(provider.value, []))
@@ -318,6 +344,7 @@ class Settings(BaseSettings):
             "min_bm25_score": self.min_bm25_score,
             "prompt_version": self.prompt_version,
             "verification_mode": self.verification_mode.value,
+            "verification_policy": self.verification_policy.value,
             "web_search_enabled": self.web_search_enabled,
             "web_max_candidates": self.web_max_candidates,
             "enable_temporal_llm_classifier": self.enable_temporal_llm_classifier,

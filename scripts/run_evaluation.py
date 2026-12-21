@@ -66,6 +66,12 @@ def main() -> int:
         help="Optional LLM provider override for --run-generation.",
     )
     parser.add_argument(
+        "--latency-trials",
+        type=int,
+        default=3,
+        help="Number of repeated retrieval latency trials (after warmup).",
+    )
+    parser.add_argument(
         "--results-dir",
         default="evaluation/results",
         help="Output directory for JSON and Markdown reports.",
@@ -90,6 +96,7 @@ def main() -> int:
         model_name=settings.embedding_model,
         model_version=settings.embedding_version,
         cache_dir=settings.embedding_cache_dir,
+        expected_checksums=settings.parsed_embedding_checksums(),
     )
     reranker = (
         FastEmbedCrossEncoderReranker(
@@ -110,6 +117,7 @@ def main() -> int:
         embedding_provider=embedder,
         strategies=strategies,
         reranker=reranker,
+        latency_trials=args.latency_trials,
     )
     web = run_web_evaluation(dataset_dir)
     if args.run_generation:

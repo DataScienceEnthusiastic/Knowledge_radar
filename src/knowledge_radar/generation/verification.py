@@ -8,7 +8,12 @@ import re
 from typing import Protocol
 
 from knowledge_radar.domain.enums import ClaimStatus, VerificationStatus
-from knowledge_radar.domain.models import ClaimVerification, EvidenceItem, VerificationResult
+from knowledge_radar.domain.models import (
+    ClaimVerification,
+    EvidenceItem,
+    TokenUsage,
+    VerificationResult,
+)
 from knowledge_radar.generation.citations import extract_cited_ids, validate_citations
 from knowledge_radar.generation.prompts import build_claim_verification_messages
 from knowledge_radar.generation.providers import LLMProviderClient
@@ -18,6 +23,19 @@ _FACTUAL_MARKER_RE = re.compile(
     r"(\b\d+(?:[.,]\d+)?%?\b|\$\d+|\b(?:19|20)\d{2}\b|\b(?:not|never|no|cannot|approved|rejected|increased|decreased)\b)",
     re.IGNORECASE,
 )
+
+
+def sum_token_usages(usages: list[TokenUsage]) -> TokenUsage:
+    """Sum token usages strictly; return None if any contributing stage omitted provider usage."""
+    if not usages:
+        return TokenUsage(prompt_tokens=None, completion_tokens=None, total_tokens=None)
+    p_vals = [u.prompt_tokens for u in usages]
+    c_vals = [u.completion_tokens for u in usages]
+    t_vals = [u.total_tokens for u in usages]
+    p_sum = sum(v for v in p_vals if v is not None) if all(v is not None for v in p_vals) else None
+    c_sum = sum(v for v in c_vals if v is not None) if all(v is not None for v in c_vals) else None
+    t_sum = sum(v for v in t_vals if v is not None) if all(v is not None for v in t_vals) else None
+    return TokenUsage(prompt_tokens=p_sum, completion_tokens=c_sum, total_tokens=t_sum)
 
 
 class ClaimVerifier(Protocol):
@@ -35,9 +53,9 @@ class LLMClaimVerifier:
         self._client = client
         self.name = f"llm:{client.provider.value}:{client.model}"
 
-    async def verify_claim(
+    async def verify_claim_with_usage(
         self, claim_text: str, cited_evidence: list[EvidenceItem]
-    ) -> tuple[ClaimStatus, str]:
+    ) -> tuple[ClaimStatus, str, TokenUsage]:
         messages = build_claim_verification_messages(claim_text, cited_evidence)
         response = await self._client.complete(
             messages, temperature=0.0, max_tokens=200, json_mode=True
@@ -47,15 +65,29 @@ class LLMClaimVerifier:
             verdict = str(parsed.get("verdict", "")).lower().strip()
             reason = str(parsed.get("reason", "")).strip() or "Verifier provided no detail."
         except (ValueError, TypeError):
-            return ClaimStatus.NOT_VERIFIED, "Claim verifier returned unparseable JSON."
+            return (
+                ClaimStatus.NOT_VERIFIED,
+                "Claim verifier returned unparseable JSON.",
+                response.token_usage,
+            )
 
         if verdict == "supported":
-            return ClaimStatus.SUPPORTED, reason
+            return ClaimStatus.SUPPORTED, reason, response.token_usage
         if verdict == "contradicted":
-            return ClaimStatus.CONTRADICTED, reason
+            return ClaimStatus.CONTRADICTED, reason, response.token_usage
         if verdict == "unsupported":
-            return ClaimStatus.UNSUPPORTED, reason
-        return ClaimStatus.NOT_VERIFIED, f"Unrecognized verifier verdict '{verdict}'."
+            return ClaimStatus.UNSUPPORTED, reason, response.token_usage
+        return (
+            ClaimStatus.NOT_VERIFIED,
+            f"Unrecognized verifier verdict '{verdict}'.",
+            response.token_usage,
+        )
+
+    async def verify_claim(
+        self, claim_text: str, cited_evidence: list[EvidenceItem]
+    ) -> tuple[ClaimStatus, str]:
+        status, reason, _usage = await self.verify_claim_with_usage(claim_text, cited_evidence)
+        return status, reason
 
 
 def extract_claims(answer_text: str) -> list[str]:
@@ -155,28 +187,39 @@ async def verify_answer(
 
         pending_llm.append((offset, claim_text, valid_cited))
 
+    verifier_usages: list[TokenUsage] = []
     if verifier is not None and pending_llm:
         semaphore = asyncio.Semaphore(max(1, max_concurrency))
+        with_usage_fn = getattr(verifier, "verify_claim_with_usage", None)
 
         async def _check_one(
             offset: int, claim_text: str, cited_items: list[EvidenceItem]
-        ) -> tuple[int, ClaimVerification]:
+        ) -> tuple[int, ClaimVerification, TokenUsage]:
             async with semaphore:
-                status, reason = await verifier.verify_claim(claim_text, cited_items)
-            return offset, ClaimVerification(
-                claim_index=offset + 1,
-                claim_text=claim_text,
-                cited_evidence_ids=[e.evidence_id for e in cited_items],
-                status=status,
-                reason=reason,
-                verifier_model=verifier.name,
+                if callable(with_usage_fn):
+                    status, reason, usage = await with_usage_fn(claim_text, cited_items)
+                else:
+                    status, reason = await verifier.verify_claim(claim_text, cited_items)
+                    usage = TokenUsage()
+            return (
+                offset,
+                ClaimVerification(
+                    claim_index=offset + 1,
+                    claim_text=claim_text,
+                    cited_evidence_ids=[e.evidence_id for e in cited_items],
+                    status=status,
+                    reason=reason,
+                    verifier_model=verifier.name,
+                ),
+                usage,
             )
 
         checked = await asyncio.gather(
             *(_check_one(off, txt, items) for off, txt, items in pending_llm)
         )
-        for off, rec in checked:
+        for off, rec, usage in checked:
             claim_results[off] = rec
+            verifier_usages.append(usage)
 
     finalized = [c for c in claim_results if c is not None]
     has_bad_claims = any(
@@ -201,4 +244,5 @@ async def verify_answer(
         invalid_citations=invalid_citations,
         uncited_factual_claims=uncited_factual,
         verifier=verifier.name if verifier is not None else "deterministic_citation_only",
+        token_usage=sum_token_usages(verifier_usages),
     )

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import threading
+from pathlib import Path
 from typing import Protocol
 
 import numpy as np
@@ -32,6 +34,33 @@ class EmbeddingProvider(Protocol):
     def embed_query(self, query: str) -> np.ndarray: ...
 
 
+def verify_model_checksums(
+    cache_dir: str | None,
+    model_name: str,
+    expected_checksums: dict[str, str],
+) -> None:
+    """Verify SHA-256 digests of cached model files when checksums are configured."""
+    if not expected_checksums or not cache_dir:
+        return
+    root = Path(cache_dir)
+    if not root.exists():
+        raise DependencyUnavailableError(
+            f"Embedding cache directory '{cache_dir}' missing for checksum verification of '{model_name}'."
+        )
+    slug = model_name.split("/")[-1].lower()
+    for filename, expected_hex in expected_checksums.items():
+        matches = [p for p in root.rglob(filename) if slug in str(p).lower()]
+        if not matches:
+            raise DependencyUnavailableError(
+                f"Expected model file '{filename}' for '{model_name}' not found in '{cache_dir}'."
+            )
+        actual = hashlib.sha256(matches[0].read_bytes()).hexdigest()
+        if actual.lower() != expected_hex.strip().lower():
+            raise DependencyUnavailableError(
+                f"Checksum mismatch for model file '{filename}': expected {expected_hex}, got {actual}."
+            )
+
+
 class FastEmbedProvider:
     """Real local dense embedding provider backed by FastEmbed (ONNX Runtime)."""
 
@@ -40,10 +69,12 @@ class FastEmbedProvider:
         model_name: str = "BAAI/bge-small-en-v1.5",
         model_version: str = "fastembed-1",
         cache_dir: str | None = None,
+        expected_checksums: dict[str, str] | None = None,
     ) -> None:
         self.model_name = model_name
         self.model_version = model_version
         self.cache_dir = cache_dir
+        self.expected_checksums = expected_checksums or {}
         self._model: object | None = None
         self._dim: int | None = None
         self._lock = threading.Lock()
@@ -65,11 +96,14 @@ class FastEmbedProvider:
                 from fastembed import TextEmbedding
 
                 if self.cache_dir:
-                    self._model = TextEmbedding(
+                    loaded_model = TextEmbedding(
                         model_name=self.model_name, cache_dir=self.cache_dir
                     )
                 else:
-                    self._model = TextEmbedding(model_name=self.model_name)
+                    loaded_model = TextEmbedding(model_name=self.model_name)
+                if self.expected_checksums:
+                    verify_model_checksums(self.cache_dir, self.model_name, self.expected_checksums)
+                self._model = loaded_model
             except Exception as exc:
                 raise DependencyUnavailableError(
                     f"Failed to load FastEmbed model '{self.model_name}': {exc}"

@@ -67,6 +67,10 @@ class Provenance(BaseModel):
     published_at: str | None = None
     modified_at: str | None = None
     fetched_at: str | None = None
+    fetched_url: str | None = None
+    claimed_canonical_url: str | None = None
+    web_content_hash: str | None = None
+    token_count_approximate: bool = False
     authority: SourceAuthority | None = None
     bbox: tuple[float, float, float, float] | None = None
     link_targets: list[str] = Field(default_factory=list)
@@ -184,6 +188,7 @@ class EvidenceItem(BaseModel):
     document_id: str
     text: str
     token_count: int
+    token_count_approximate: bool = False
     is_web: bool = False
     provenance: Provenance
     dense_rank: int | None = None
@@ -207,6 +212,9 @@ class Citation(BaseModel):
     table_id: str | None = None
     figure_id: str | None = None
     canonical_url: str | None = None
+    fetched_url: str | None = None
+    claimed_canonical_url: str | None = None
+    web_content_hash: str | None = None
     start_time_seconds: float | None = None
     end_time_seconds: float | None = None
     published_at: str | None = None
@@ -217,6 +225,12 @@ class Citation(BaseModel):
     offset_quality: str | None = None
     excerpt: str | None = None
     reason: str | None = None
+
+
+class TokenUsage(BaseModel):
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
 
 
 class ClaimVerification(BaseModel):
@@ -234,6 +248,9 @@ class VerificationResult(BaseModel):
     invalid_citations: list[str] = Field(default_factory=list)
     uncited_factual_claims: int = 0
     verifier: str = "deterministic_citation_only"
+    token_usage: TokenUsage = Field(default_factory=TokenUsage)
+    policy_applied: str = "warn"
+    revised: bool = False
 
 
 class WebSource(BaseModel):
@@ -270,12 +287,7 @@ class TemporalDecision(BaseModel):
     reason: str
     method: str
     matched_signals: list[str] = Field(default_factory=list)
-
-
-class TokenUsage(BaseModel):
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    total_tokens: int | None = None
+    classifier_token_usage: TokenUsage = Field(default_factory=TokenUsage)
 
 
 class StageLatenciesMs(BaseModel):
@@ -379,6 +391,7 @@ class QueryResult(BaseModel):
     model: str | None = None
     finish_reason: str | None = None
     token_usage: TokenUsage = Field(default_factory=TokenUsage)
+    stage_token_usage: dict[str, TokenUsage] = Field(default_factory=dict)
     latencies_ms: StageLatenciesMs = Field(default_factory=StageLatenciesMs)
     abstention_reason: str | None = None
     warnings: list[str] = Field(default_factory=list)

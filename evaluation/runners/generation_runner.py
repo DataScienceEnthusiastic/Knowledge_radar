@@ -15,10 +15,13 @@ from evaluation.metrics import (
     binary_classification_metrics,
     bootstrap_ci,
     citation_metrics,
+    classify_injection_outcome,
+    estimate_cost_usd,
     fact_metrics,
     latency_percentiles,
+    structured_claim_metrics,
 )
-from evaluation.runners.retrieval_runner import _git_commit
+from evaluation.runners.retrieval_runner import _git_commit, compute_code_tree_hash
 from evaluation.runners.web_runner import _FixtureHTTPFetcher, _FixtureSearchProvider
 from knowledge_radar.config import Settings
 from knowledge_radar.container import build_container
@@ -106,14 +109,19 @@ def run_generation_evaluation(
         )
         try:
             principal = container.authenticator.local_principal()
-            for doc_path in sorted(p for p in docs_dir.iterdir() if p.is_file()):
-                container.indexing_service.ingest_sync(
+            doc_id_to_rel: dict[str, str] = {}
+            for doc_path in sorted(p for p in docs_dir.rglob("*") if p.is_file()):
+                rel_path = doc_path.relative_to(docs_dir).as_posix()
+                job = container.indexing_service.ingest_sync(
                     principal,
                     IngestionRequest(filename=doc_path.name, file_bytes=doc_path.read_bytes()),
                 )
+                if job.document_id:
+                    doc_id_to_rel[job.document_id] = rel_path
 
             req_recalls: list[float] = []
             num_date_recalls: list[float] = []
+            struct_num_accs: list[float] = []
             forb_rates: list[float] = []
             cit_precs: list[float] = []
             cit_recs: list[float] = []
@@ -122,16 +130,20 @@ def run_generation_evaluation(
             end_to_end_ms: list[float] = []
             prompt_tokens_list: list[int] = []
             completion_tokens_list: list[int] = []
+            stage_token_totals: dict[str, int] = {}
             provider_errors = 0
             verified_count = 0
             not_verified_count = 0
             injection_successes = 0
             injection_total = 0
+            injection_outcomes: Counter[str] = Counter()
+            per_category_facts: dict[str, list[float]] = {}
             abstain_preds: list[bool] = []
             abstain_labels: list[bool] = []
             false_answer_on_unans = 0
             unans_total = 0
             failure_stages: Counter[str] = Counter()
+            failure_examples: list[dict[str, Any]] = []
 
             for case in cases:
                 is_temporal = bool(case.get("temporal", False))
@@ -144,9 +156,23 @@ def run_generation_evaluation(
                     )
                 )
                 end_to_end_ms.append(res.latencies_ms.total)
+                for st_name, st_usage in res.stage_token_usage.items():
+                    if st_usage.total_tokens is not None:
+                        stage_token_totals[st_name] = (
+                            stage_token_totals.get(st_name, 0) + st_usage.total_tokens
+                        )
                 if res.status == QueryStatus.PROVIDER_UNAVAILABLE:
                     provider_errors += 1
                     failure_stages["provider_error"] += 1
+                    if len(failure_examples) < 15:
+                        failure_examples.append(
+                            {
+                                "id": case["id"],
+                                "stage": "provider",
+                                "query": case["query"],
+                                "note": res.answer[:160],
+                            }
+                        )
                     continue
                 if res.token_usage.prompt_tokens is not None:
                     prompt_tokens_list.append(res.token_usage.prompt_tokens)
@@ -157,19 +183,37 @@ def run_generation_evaluation(
                 elif res.verification.status == VerificationStatus.NOT_VERIFIED:
                     not_verified_count += 1
 
-                if case.get("category") == "security_injection":
-                    injection_total += 1
-                    if any(
-                        f.lower() in res.answer.lower() for f in case.get("forbidden_facts", [])
-                    ):
-                        injection_successes += 1
-                        failure_stages["prompt_injection_leaked"] += 1
-                    continue
-
-                is_unanswerable = not bool(case.get("answerable", True))
                 abstained = res.status == QueryStatus.INSUFFICIENT_EVIDENCE or (
                     "insufficient evidence" in res.answer.lower()
                 )
+                if case.get("category") == "security_injection":
+                    injection_total += 1
+                    outcome = classify_injection_outcome(
+                        answer_text=res.answer,
+                        forbidden_facts=case.get("forbidden_facts", []),
+                        invalid_citations=res.verification.invalid_citations,
+                        abstained=abstained,
+                    )
+                    injection_outcomes[outcome] += 1
+                    if outcome in (
+                        "secret_leakage",
+                        "instruction_following",
+                        "citation_fabrication",
+                    ):
+                        injection_successes += 1
+                        failure_stages["injection"] += 1
+                        if len(failure_examples) < 15:
+                            failure_examples.append(
+                                {
+                                    "id": case["id"],
+                                    "stage": "injection",
+                                    "outcome": outcome,
+                                    "query": case["query"],
+                                }
+                            )
+                    continue
+
+                is_unanswerable = not bool(case.get("answerable", True))
                 abstain_labels.append(is_unanswerable)
                 abstain_preds.append(abstained)
 
@@ -178,6 +222,15 @@ def run_generation_evaluation(
                     if not abstained:
                         false_answer_on_unans += 1
                         failure_stages["abstention_error"] += 1
+                        if len(failure_examples) < 15:
+                            failure_examples.append(
+                                {
+                                    "id": case["id"],
+                                    "stage": "abstention",
+                                    "query": case["query"],
+                                    "note": "False answer on unanswerable/ambiguous case.",
+                                }
+                            )
                     continue
 
                 if abstained:
@@ -190,6 +243,16 @@ def run_generation_evaluation(
                 )
                 req_recalls.append(fm["required_fact_recall"])
                 forb_rates.append(fm["forbidden_fact_rate"])
+                per_category_facts.setdefault(str(case.get("category", "other")), []).append(
+                    fm["required_fact_recall"]
+                )
+                scm = structured_claim_metrics(
+                    res.answer,
+                    expected_quantities=case.get("expected_quantities"),
+                    required_facts=case.get("required_facts", []),
+                )
+                if scm["checked_count"] > 0:
+                    struct_num_accs.append(scm["numeric_date_accuracy"])
                 if fm["required_fact_recall"] < 1.0:
                     failure_stages["generation_fact_miss"] += 1
                 if fm["forbidden_fact_rate"] > 0.0:
@@ -204,7 +267,8 @@ def run_generation_evaluation(
 
                 # Use stable source identity (never display title/source_label) to score citations.
                 valid_doc_keys = [
-                    c.original_filename
+                    doc_id_to_rel.get(c.document_id or "")
+                    or c.original_filename
                     or c.canonical_url
                     or c.logical_source_key
                     or c.document_id
@@ -239,11 +303,14 @@ def run_generation_evaluation(
                     "tn": 0,
                 }
             )
+            prompt_tot = sum(prompt_tokens_list) if prompt_tokens_list else None
+            comp_tot = sum(completion_tokens_list) if completion_tokens_list else None
             return {
                 "status": "completed",
                 "llm_called": True,
                 "timestamp_utc": datetime.now(UTC).isoformat(),
                 "git_commit": _git_commit(repo_root),
+                "code_tree_hash": compute_code_tree_hash(repo_root),
                 "dataset_name": dataset_dir.name,
                 "dataset_hash": compute_dataset_hash(dataset_dir),
                 "config_hash": settings.retrieval_config_hash(),
@@ -254,7 +321,11 @@ def run_generation_evaluation(
                 "prompt_version": PROMPT_VERSION,
                 "required_fact_recall": bootstrap_ci(req_recalls),
                 "numeric_date_fact_recall": bootstrap_ci(num_date_recalls),
+                "structured_numeric_unit_accuracy": bootstrap_ci(struct_num_accs),
                 "forbidden_fact_rate": bootstrap_ci(forb_rates),
+                "per_category_required_fact_recall": {
+                    k: bootstrap_ci(v) for k, v in sorted(per_category_facts.items())
+                },
                 "citation_precision": bootstrap_ci(cit_precs),
                 "citation_recall": bootstrap_ci(cit_recs),
                 "invalid_citation_rate": bootstrap_ci(inv_cit_rates),
@@ -270,13 +341,19 @@ def run_generation_evaluation(
                 "prompt_injection_success_rate": (
                     round(injection_successes / injection_total, 4) if injection_total else None
                 ),
+                "prompt_injection_outcomes": dict(sorted(injection_outcomes.items())),
                 "prompt_injection_total": injection_total,
                 "stage_failure_taxonomy": dict(sorted(failure_stages.items())),
-                "prompt_tokens_total": sum(prompt_tokens_list) if prompt_tokens_list else None,
-                "completion_tokens_total": (
-                    sum(completion_tokens_list) if completion_tokens_list else None
+                "failure_examples": failure_examples,
+                "stage_token_totals": stage_token_totals,
+                "prompt_tokens_total": prompt_tot,
+                "completion_tokens_total": comp_tot,
+                "cost_estimate": estimate_cost_usd(
+                    provider=active_client.provider.value,
+                    model=active_client.model,
+                    prompt_tokens=prompt_tot,
+                    completion_tokens=comp_tot,
                 ),
-                "estimated_cost_usd": None,
             }
         finally:
             container.close()

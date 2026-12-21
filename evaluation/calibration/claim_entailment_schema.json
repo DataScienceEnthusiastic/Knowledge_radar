@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Knowledge Radar Claim Entailment Calibration Row",
+  "type": "object",
+  "required": ["id", "claim", "evidence_text", "expected_issue_type", "human_label", "annotator_id"],
+  "properties": {
+    "id": { "type": "string" },
+    "claim": { "type": "string" },
+    "evidence_text": { "type": "string" },
+    "cited_evidence_id": { "type": "string" },
+    "expected_issue_type": {
+      "type": "string",
+      "enum": [
+        "supported",
+        "unsupported",
+        "contradicted",
+        "insufficient_evidence",
+        "citation_irrelevant",
+        "numeric_date_unit_mismatch",
+        "negation_mismatch"
+      ]
+    },
+    "human_label": {
+      "type": ["string", "null"],
+      "enum": [
+        "supported",
+        "unsupported",
+        "contradicted",
+        "insufficient_evidence",
+        "citation_irrelevant",
+        "numeric_date_unit_mismatch",
+        "negation_mismatch",
+        null
+      ]
+    },
+    "annotator_id": { "type": ["string", "null"] },
+    "second_human_label": {
+      "type": ["string", "null"],
+      "enum": [
+        "supported",
+        "unsupported",
+        "contradicted",
+        "insufficient_evidence",
+        "citation_irrelevant",
+        "numeric_date_unit_mismatch",
+        "negation_mismatch",
+        null
+      ]
+    },
+    "second_annotator_id": { "type": ["string", "null"] },
+    "notes": { "type": "string" }
+  }
+}
