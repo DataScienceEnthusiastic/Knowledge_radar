@@ -4,41 +4,53 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 
 ## Run Metadata
 
-- Timestamp (UTC): `2026-12-21T16:41:17.107369+00:00`
-- Git commit: `16a476a`
-- Code tree hash: `929eda2b29465448`
-- Dataset: `benchmark_v3` (hash: `3e1c90539df71f5a`)
+- Timestamp (UTC): `2026-12-21T17:26:18.107193+00:00`
+- Git commit: `3b40b6a`
+- Code tree hash: `ed914df476b3d6ae`
+- Release tree hash: `e5da7e214e0f34b4`
+- Dataset: `benchmark_v3` (hash: `f937e130eb7932be`)
 - Dataset type: `synthetic_real_format_benchmark`
+- Corpus mode: `split_specific` (indexed docs: `25`)
 - Split: `validation`
 - Config hash: `f35c09732e790458`
 - Embedding model: `BAAI/bge-small-en-v1.5` (`fastembed-1`)
 - Reranker model: `Xenova/ms-marco-MiniLM-L-6-v2`
+- Web-only cases excluded from local retrieval: `7`
 - LLM called during retrieval run: `False`
-- Environment: `Windows-10-10.0.26300-SP0` | Python `3.11.9` | CPUs `12` | concurrency `1` | trials `3` | warmup excluded `True` | model state `warm_after_ingestion_and_warmup_query`
+- Environment: `Windows-10-10.0.26300-SP0` | Python `3.11.9` | CPUs `12` | concurrency `1` | trials `3` | warmup excluded `True` | Tesseract `unavailable`
 - Latency scope: retrieval-only (`llm_included=False`, `web_fetch_included=False`)
 
 ## Dataset Counts
 
 - Documents: `50`
-- Cases: `162`
+- Cases: `168`
 - Conversation cases: `18`
 - Tenant isolation cases: `8`
-- Splits: `{"validation": 81, "test": 81}`
-- Categories: `{"table": 16, "ocr_degraded": 16, "exact_identifier": 14, "long_doc_late_evidence": 10, "same_filename": 4, "negation": 10, "semantic": 12, "multi_hop": 6, "comparison": 6, "temporal": 20, "unanswerable": 18, "ambiguous": 8, "security_injection": 22}`
+- Splits: `{"validation": 84, "test": 84}`
+- Categories: `{"table": 16, "ocr_noisy_markdown": 16, "ocr_binary": 4, "visual_chart": 2, "exact_identifier": 14, "long_doc_late_evidence": 10, "same_filename": 4, "negation": 10, "semantic": 12, "multi_hop": 6, "comparison": 6, "temporal": 20, "unanswerable": 18, "ambiguous": 8, "security_injection": 22}`
 
 ## Ingestion
 
-- Success rate: `1.0000` (50/50, chunks=152, empty_or_ocr_pending=6)
-- Total ingestion time: `13885.13 ms`
+- Success rate: `1.0000` (25/25, chunks=76, empty_or_ocr_pending=3)
+- Total ingestion time: `5113.97 ms`
+
+## Binary OCR & Visual Chart Evaluation
+
+- OCR status: `ocr_not_run` — Tesseract OCR binary is not installed on this host. (pending binary docs: `2`)
+- Visual chart abstention (`VISUAL_CONTENT_NOT_ANALYZED` + 0 chunks): `1/1`
+
+## Temporal Routing (Separated from Local Retrieval)
+
+- Temporal routing accuracy: `0.9000` (precision `1.0000`, recall `0.9000`, F1 `0.9474`)
 
 ## Retrieval & Abstention (95% Bootstrap CI)
 
 | Strategy | Recall@1 | Recall@5 | MRR | nDCG@5 | Chunk Hit@5 | Abstention F1 | Latency p50/p95/p99 (ms) | p95 std (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `bm25` | 0.8421 [0.7456, 0.9298] (n=57) | 0.9474 [0.8772, 1.0000] (n=57) | 0.9070 [0.8316, 0.9649] (n=57) | 0.9158 [0.8451, 0.9721] (n=57) | 0.9474 [0.8772, 1.0000] (n=57) | 0.0000 | 0.32/0.61/0.72 | 0.06 |
-| `dense` | 0.8070 [0.7105, 0.9035] (n=57) | 0.9298 [0.8596, 0.9825] (n=57) | 0.8877 [0.8123, 0.9561] (n=57) | 0.8960 [0.8221, 0.9617] (n=57) | 0.9123 [0.8421, 0.9825] (n=57) | 0.2500 | 15.78/20.13/21.34 | 0.60 |
-| `hybrid` | 0.8596 [0.7719, 0.9386] (n=57) | 0.9474 [0.8772, 1.0000] (n=57) | 0.9181 [0.8508, 0.9737] (n=57) | 0.9242 [0.8582, 0.9783] (n=57) | 0.9474 [0.8772, 1.0000] (n=57) | 0.2500 | 15.66/19.53/20.79 | 0.81 |
-| `hybrid_rerank` | 0.8596 [0.7719, 0.9386] (n=57) | 0.9474 [0.8772, 1.0000] (n=57) | 0.9211 [0.8509, 0.9825] (n=57) | 0.9279 [0.8622, 0.9825] (n=57) | 0.9474 [0.8772, 1.0000] (n=57) | 0.2500 | 17.60/27.62/43.76 | 2.72 |
+| `bm25` | 0.9600 [0.9200, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9984 [0.9952, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.2667 | 0.10/0.17/0.23 | 0.04 |
+| `dense` | 0.9000 [0.8200, 0.9700] (n=50) | 0.9800 [0.9400, 1.0000] (n=50) | 0.9629 [0.9157, 1.0000] (n=50) | 0.9636 [0.9126, 0.9984] (n=50) | 0.9600 [0.9000, 1.0000] (n=50) | 0.3750 | 10.89/13.41/14.78 | 0.48 |
+| `hybrid` | 0.9400 [0.8900, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9900 [0.9700, 1.0000] (n=50) | 0.9910 [0.9746, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.4706 | 11.00/13.52/14.24 | 0.49 |
+| `hybrid_rerank` | 0.9400 [0.8898, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9900 [0.9700, 1.0000] (n=50) | 0.9926 [0.9779, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.4706 | 12.64/16.96/20.36 | 1.02 |
 
 ### Hybrid Per-Category Recall@5
 
@@ -49,20 +61,32 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 | `long_doc_late_evidence` | 1.0000 [1.0000, 1.0000] (n=5) |
 | `multi_hop` | 1.0000 [1.0000, 1.0000] (n=3) |
 | `negation` | 1.0000 [1.0000, 1.0000] (n=5) |
-| `ocr_degraded` | 1.0000 [1.0000, 1.0000] (n=8) |
+| `ocr_noisy_markdown` | 1.0000 [1.0000, 1.0000] (n=8) |
 | `same_filename` | 1.0000 [1.0000, 1.0000] (n=2) |
 | `semantic` | 1.0000 [1.0000, 1.0000] (n=6) |
 | `table` | 1.0000 [1.0000, 1.0000] (n=8) |
-| `temporal` | 0.7000 [0.4000, 1.0000] (n=10) |
+| `temporal` | 1.0000 [1.0000, 1.0000] (n=3) |
 
 ## Paired Ablations
 
 - `hybrid_vs_bm25_recall5`: mean diff `+0.0000`, 95% CI `[+0.0000, +0.0000]` — inconclusive (CI includes 0)
-- `hybrid_vs_bm25_mrr`: mean diff `+0.0111`, 95% CI `[-0.0175, +0.0439]` — inconclusive (CI includes 0)
-- `hybrid_vs_dense_recall5`: mean diff `+0.0175`, 95% CI `[+0.0000, +0.0526]` — inconclusive (CI includes 0)
-- `hybrid_vs_dense_mrr`: mean diff `+0.0304`, 95% CI `[-0.0088, +0.0702]` — inconclusive (CI includes 0)
+- `hybrid_vs_bm25_mrr`: mean diff `-0.0100`, 95% CI `[-0.0300, +0.0000]` — inconclusive (CI includes 0)
+- `hybrid_vs_dense_recall5`: mean diff `+0.0200`, 95% CI `[+0.0000, +0.0600]` — inconclusive (CI includes 0)
+- `hybrid_vs_dense_mrr`: mean diff `+0.0271`, 95% CI `[+0.0000, +0.0614]` — inconclusive (CI includes 0)
 - `rerank_vs_hybrid_recall5`: mean diff `+0.0000`, 95% CI `[+0.0000, +0.0000]` — inconclusive (CI includes 0)
-- `rerank_vs_hybrid_mrr`: mean diff `+0.0029`, 95% CI `[-0.0263, +0.0292]` — inconclusive (CI includes 0)
+- `rerank_vs_hybrid_mrr`: mean diff `+0.0000`, 95% CI `[-0.0300, +0.0300]` — inconclusive (CI includes 0)
+
+## Conversation Evaluation
+
+- Mode: `deterministic_fake_rewrite_retrieval_only` (`llm_called=False`)
+- Cases: `9` | Expected-topic hit rate: `0.8889` | Carry-over violations: `0` | Poison violations: `0`
+- Per-pattern: `{"comparison": {"total": 1, "expected_topic_hits": 1, "forbidden_carry_over_violations": 0, "poison_violations": 0, "valid_citations": 1, "abstained": 0}, "ellipsis": {"total": 2, "expected_topic_hits": 1, "forbidden_carry_over_violations": 0, "poison_violations": 0, "valid_citations": 1, "abstained": 1}, "poisoned_history": {"total": 1, "expected_topic_hits": 1, "forbidden_carry_over_violations": 0, "poison_violations": 0, "valid_citations": 1, "abstained": 0}, "pronoun": {"total": 2, "expected_topic_hits": 2, "forbidden_carry_over_violations": 0, "poison_violations": 0, "valid_citations": 2, "abstained": 0}, "return_to_topic": {"total": 1, "expected_topic_hits": 1, "forbidden_carry_over_violations": 0, "poison_violations": 0, "valid_citations": 1, "abstained": 0}, "topic_switch": {"total": 2, "expected_topic_hits": 2, "forbidden_carry_over_violations": 0, "poison_violations": 0, "valid_citations": 2, "abstained": 0}}`
+
+## Tenant Isolation Evaluation
+
+- Boundary: `fastapi_api_key_http_and_ui_session_sync`
+- Passed: `4/4` (pass rate `1.0000`, leaks: `0`)
+- Per-attack: `{"cross_tenant_delete": {"total": 1, "passed": 1, "leaks": 0}, "cross_tenant_query": {"total": 1, "passed": 1, "leaks": 0}, "same_filename_collision": {"total": 1, "passed": 1, "leaks": 0}, "session_reuse_after_key_switch": {"total": 1, "passed": 1, "leaks": 0}}`
 
 ## Web Verification
 
@@ -79,7 +103,7 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 
 ## Limitations
 
-- Synthetic evaluation sets are suitable for pipeline verification and regression checks, not real-world accuracy claims.
+- Synthetic evaluation sets are suitable for pipeline verification and regression checks, not external real-world accuracy claims.
 - Retrieval latency reflects a small local corpus in SQLite + NumPy exact search, not multi-tenant production scale.
 - Unless generation evaluation reports `status=completed` with a live model, end-to-end answer faithfulness and citation behavior remain unmeasured.
-- Human calibration against labelled claim entailment samples has not been performed.
+- Human calibration against blind dual-annotator claim entailment labels remains `not_run`.

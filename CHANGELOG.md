@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0-rc1 (Update `3b40b6a`) — Evidence Integrity, Split-Specific Corpora & Blind Calibration
+
+Remains **`2.0.0-rc1`** because live LLM generation evaluation (`not_run`) and blind human claim-entailment calibration (`0/105` rows human-labelled, `not_run`) remain blocked.
+
+- Enforced `corpus_mode: split_specific` in `benchmark_v3` v3.1.0 (`documents_manifest.json`), `validate.py`, `retrieval_runner.py`, and `generation_runner.py`; added disjoint split leakage test.
+- Separated temporal routing (`requires_web`, `local_relevant_sources`, `web_fixture_id`, `expected_temporal_intent`, `answerable_from_local`) from local retrieval scoring.
+- Separated binary Tesseract OCR cases (`ocr_binary`) and visual-chart abstention (`visual_chart`) from OCR-noisy Markdown (`ocr_noisy_markdown`); added Tesseract OCR evaluation + SBOM (`release-requirements.txt`) artifact upload to GitHub Actions CI.
+- Added `evaluation/runners/conversation_runner.py` and `evaluation/runners/isolation_runner.py` wired into `scripts/run_evaluation.py` and `evaluation/report.py`.
+- Expanded blind dual-annotator calibration packet to `105` pairs (`annotator_a_blind.jsonl`, `annotator_b_blind.jsonl`, zero label leakage) with separate `private_generator_manifest.jsonl`.
+- Computed token reservation from configured evidence/history/output/verification/revision bounds (`Settings.computed_tokens_reserve_per_query()`).
+- Added `release_tree_hash` (including `Dockerfile`, `.github/workflows/ci.yml`, `.env.example`) and upgraded `evaluation/report.py --check-readme` to parse structured Markdown table rows including latencies.
+
 ## 2.0.0-rc1 (Update `16a476a`) — Release Readiness Hardening, Benchmark v3 & Provenance
 
 Remains **`2.0.0-rc1`** because live LLM generation evaluation (`not_run`, no provider keys/Ollama) and human claim-entailment calibration (`not_run`, `0/14` rows human-labelled) are incomplete.

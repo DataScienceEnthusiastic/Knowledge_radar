@@ -1,60 +1,53 @@
 # Evaluation Methodology & Results
 
-Release status: **`2.0.0-rc1`** (live generation evaluation and human claim-entailment calibration are `not_run`).
+Release status: **`2.0.0-rc1`** (live generation evaluation and blind human claim-entailment calibration are `not_run`).
 
-## Pipeline Parity
+## Corpus & Split Semantics
 
-Evaluation runners (`evaluation/runners/`) import and call the production `build_container`, `IngestionService`, `HybridRetriever`, `WebVerifier`, `classify_temporal_intent`, `compare_claim_texts`, and `QueryService`. No evaluation-only retriever, oracle snapshot ID, or extractive sentence-copy baseline is used for quality claims.
-
-## Datasets
-
-| Dataset | Type | Docs | Cases | Splits | Intended Use |
+| Dataset | Corpus Mode | Docs | Cases | Splits | Intended Use |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| `evaluation/datasets/smoke_v1` | `synthetic_smoke` | 4 | 6 | `smoke: 6` | CI and pipeline sanity only |
-| `evaluation/datasets/benchmark_v2` (v2.1.0) | `synthetic_engineering_benchmark` | 76 | 156 | `validation: 79`, `test: 77` | Leakage-free ablation & regression (NOT real-world corpus) |
-| `evaluation/datasets/benchmark_v3` (v3.0.0) | `synthetic_real_format_benchmark` | 50 | 162 (+18 conv, +8 iso) | `validation: 81`, `test: 81` | Real-format PyMuPDF PDFs, PNG OCR/charts, same-filename pairs, long docs, web spoof fixtures, multi-surface injection (NOT external human-annotated data) |
+| `evaluation/datasets/smoke_v1` | `shared_corpus` | 4 | 6 | `smoke: 6` | CI and pipeline sanity only |
+| `evaluation/datasets/benchmark_v2` (v2.1.0) | `shared_corpus` | 76 | 156 | `validation: 79`, `test: 77` | Regression history across shared corpus (NOT real-world data) |
+| `evaluation/datasets/benchmark_v3` (v3.1.0) | `split_specific` (`documents_manifest.json`) | 50 (25 val / 25 test) | 168 (+18 conv, +8 iso) | `validation: 84`, `test: 84` | Disjoint split corpora with binary PDF/PNG OCR fixtures, visual-chart abstention, separated temporal schema, conversation, and tenant-isolation suites |
 
-Dataset hashes use LF-normalized text hashing (`evaluation/datasets/validate.py:compute_dataset_hash`). Code provenance is recorded via `code_tree_hash` (`evaluation/runners/retrieval_runner.py:compute_code_tree_hash`), which hashes executable source, evaluation runners/metrics/report, `pyproject.toml`, and `uv.lock` while excluding documentation and generated result files. See [`evaluation/datasets/benchmark_v2/datasheet.md`](../evaluation/datasets/benchmark_v2/datasheet.md) and [`evaluation/datasets/benchmark_v3/datasheet.md`](../evaluation/datasets/benchmark_v3/datasheet.md).
+`evaluation/runners/retrieval_runner.py` and `generation_runner.py` enforce `corpus_mode: split_specific` by indexing **only** documents assigned to the requested split and recording `indexed_documents` in every JSON artifact. `test_split_specific_corpus_excludes_test_docs_from_validation` verifies disjoint split selection.
 
-## Abstention Trade-Off Analysis (Validation Split Only)
+## Provenance Hashes (Commit `3b40b6a`)
 
-Before committing `16a476a`, validation-only profiling on `benchmark_v3` (`n=57` answerable, `n=13` unanswerable/ambiguous, locked `test` split untouched) showed:
-- Off-domain unanswerables score low (`capital city of Mongolia`: dense `0.4313`, BM25 `3.82`; `sourdough baguette`: dense `0.5618`, BM25 `6.02`).
-- Adjacent entity-sharing unanswerables score higher than answerable p10 (`dense=0.6784`, `bm25=10.21`), e.g. `RPB-204 molar mass` (`dense=0.7297`, `bm25=24.93`) and `Kestrel Enterprise Platinum price` (`dense=0.7308`, `bm25=21.49`).
-- Threshold sweep on validation:
-  - `min_dense=0.58, min_bm25=5.0` (kept): `F1=0.3529`, `P=0.7500`, `R=0.2308`, `1` answerable lost.
-  - `min_dense=0.65, min_bm25=9.0`: `F1=0.5217`, `P=0.6000`, `R=0.4615`, `4` answerables lost.
-  - `min_dense=0.70, min_bm25=9.0`: `F1=0.6207`, `P=0.5625`, `R=0.6923`, `7` answerables lost (~12% recall loss).
-- **Decision:** Keep conservative `min_dense=0.58, min_bm25=5.0` rather than raising thresholds to inflate retrieval F1 at the expense of answerable recall. Adjacent entity-sharing unanswerables require generation-stage abstention plus human-calibrated entailment verification.
+- `code_tree_hash`: `ed914df476b3d6ae` (LF-normalized SHA-256 over `src/`, `scripts/`, `evaluation/{metrics.py,report.py,datasets/validate.py,runners/}`, `pyproject.toml`, `uv.lock`).
+- `release_tree_hash`: `e5da7e214e0f34b4` (extends `code_tree_hash` with `Dockerfile`, `.github/workflows/ci.yml`, `.env.example`).
+- `config_hash`: `f35c09732e790458`.
+- Dataset hashes: `smoke_v1` `7fa456e4718b0e42`, `benchmark_v2` `eab4d6196f431624`, `benchmark_v3` `f937e130eb7932be`.
 
-## Generated Results (Commit `16a476a`, Code Tree `929eda2b29465448`, Config `f35c09732e790458`)
+## Generated Results (`3b40b6a`, Windows-10 / Python 3.11.9 / 12 CPUs, `concurrency=1`, `3` trials after warmup)
 
-Environment: `Windows-10-10.0.26300-SP0`, Python `3.11.9`, 12 CPUs, `concurrency=1`, `warmup_excluded=True`, `latency_trials=3`, `model_cache_state=warm_after_ingestion_and_warmup_query`, retrieval-only latency (`llm_included=False`, `web_fetch_included=False`).
+| Dataset & Split | Strategy | Recall@1 | Recall@5 | MRR | nDCG@5 | Abstention F1 | Latency p50/p95/p99 (ms) | p95 std (ms) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `benchmark_v2` val (`76` docs / `104` chunks) | `hybrid` | 0.8864 | 1.0000 | 0.9659 | 0.9746 | 0.4615 | 11.91 / 15.34 / 17.61 | 1.36 |
+| `benchmark_v2` val (`76` docs / `104` chunks) | `hybrid_rerank` | 0.9091 | 1.0000 | 0.9773 | 0.9842 | 0.4615 | 13.68 / 19.48 / 23.00 | 1.33 |
+| `benchmark_v2` test (`76` docs / `104` chunks) | `hybrid` | 0.8846 | 1.0000 | 0.9769 | 0.9805 | 0.5000 | 12.09 / 14.72 / 16.70 | 0.08 |
+| `benchmark_v3` val (`25` docs / `76` chunks) | `hybrid` | 0.9400 | 1.0000 | 0.9900 | 0.9910 | 0.4706 | 11.00 / 13.52 / 14.24 | 0.49 |
+| `benchmark_v3` val (`25` docs / `76` chunks) | `hybrid_rerank` | 0.9400 | 1.0000 | 0.9900 | 0.9926 | 0.4706 | 12.64 / 16.96 / 20.36 | 1.02 |
+| `benchmark_v3` test (`25` docs / `76` chunks) | `hybrid` | 0.8922 | 0.9608 | 0.9412 | 0.9439 | 0.4211 | 10.33 / 12.55 / 13.70 | 0.30 |
 
-- **`smoke_v1` (`7fa456e4718b0e42`, 4 docs / 6 cases / 4 chunks):**
-  - `hybrid`: Recall@1 `1.0000`, Recall@5 `1.0000`, MRR `1.0000`, nDCG@5 `1.0000`, Abstention F1 `1.0000`, p50/p95/p99 `14.55/20.89/23.43 ms` (p95 std `2.53 ms`).
-- **`benchmark_v2` Validation (`eab4d6196f431624`, 76 docs / 156 cases / 104 chunks, `n=66` ans, `10` unans):**
-  - `bm25`: Recall@1 `0.8864`, Recall@5 `0.9848`, MRR `0.9583`, nDCG@5 `0.9638`, Abstention F1 `0.3333`, p50/p95/p99 `0.40/0.69/0.88 ms`.
-  - `dense`: Recall@1 `0.8561`, Recall@5 `0.9697`, MRR `0.9416`, nDCG@5 `0.9461`, Abstention F1 `0.4615`, p50/p95/p99 `16.98/22.45/25.31 ms`.
-  - `hybrid`: Recall@1 `0.8864`, Recall@5 `1.0000`, MRR `0.9659`, nDCG@5 `0.9746`, Abstention F1 `0.4615`, p50/p95/p99 `16.89/22.32/23.51 ms` (p95 std `0.57 ms`).
-  - `hybrid_rerank`: Recall@1 `0.9091`, Recall@5 `1.0000`, MRR `0.9773`, nDCG@5 `0.9842`, Abstention F1 `0.4615`, p50/p95/p99 `19.06/26.36/30.21 ms` (p95 std `0.46 ms`).
-  - Paired `rerank_vs_hybrid_mrr`: `+0.0114`, 95% CI `[-0.0303, +0.0568]` (inconclusive).
-- **`benchmark_v2` Locked Test (`eab4d6196f431624`, 76 docs / 156 cases / 104 chunks, `n=65` ans, `9` unans):**
-  - `hybrid`: Recall@1 `0.8846`, Recall@5 `1.0000`, MRR `0.9769`, nDCG@5 `0.9805`, Abstention F1 `0.5000`, p50/p95/p99 `17.37/21.64/23.53 ms` (p95 std `0.72 ms`).
-- **`benchmark_v3` Validation (`3e1c90539df71f5a`, 50 docs / 162 cases / 152 chunks / `empty_or_ocr_pending=6`, `n=57` ans, `13` unans):**
-  - `bm25`: Recall@1 `0.8421`, Recall@5 `0.9474`, MRR `0.9070`, nDCG@5 `0.9158`, Abstention F1 `0.0000`, p50/p95/p99 `0.32/0.61/0.72 ms`.
-  - `dense`: Recall@1 `0.8070`, Recall@5 `0.9298`, MRR `0.8877`, nDCG@5 `0.8960`, Abstention F1 `0.2500`, p50/p95/p99 `15.78/20.13/21.34 ms`.
-  - `hybrid`: Recall@1 `0.8596`, Recall@5 `0.9474`, MRR `0.9181`, nDCG@5 `0.9242`, Abstention F1 `0.2500`, p50/p95/p99 `15.66/19.53/20.79 ms` (p95 std `0.81 ms`).
-  - `hybrid_rerank`: Recall@1 `0.8596`, Recall@5 `0.9474`, MRR `0.9211`, nDCG@5 `0.9279`, Abstention F1 `0.2500`, p50/p95/p99 `17.60/27.62/43.76 ms` (p95 std `2.72 ms`).
-  - Paired `rerank_vs_hybrid_mrr`: `+0.0029`, 95% CI `[-0.0263, +0.0292]` (inconclusive -> reranker remains disabled by default).
-  - Web verification (`mocked_search_and_http_boundary_no_oracle_ids`): temporal accuracy `1.0000`, conflict precision/recall/F1 `1.0000`/`0.8000`/`0.8889`, date coverage `0.5556`, authoritative rate `0.4444`.
-- **`benchmark_v3` Locked Test (`3e1c90539df71f5a`, 50 docs / 162 cases / 152 chunks / `empty_or_ocr_pending=6`, `n=57` ans, `13` unans):**
-  - `bm25`: Recall@1 `0.8333`, Recall@5 `0.9474`, MRR `0.8991`, nDCG@5 `0.9101`, Abstention F1 `0.3750`, p50/p95/p99 `0.24/0.52/0.64 ms`.
-  - `dense`: Recall@1 `0.8246`, Recall@5 `0.9298`, MRR `0.8801`, nDCG@5 `0.8941`, Abstention F1 `0.1250`, p50/p95/p99 `14.79/17.32/19.26 ms`.
-  - `hybrid`: Recall@1 `0.8333`, Recall@5 `0.9474`, MRR `0.9035`, nDCG@5 `0.9128`, Abstention F1 `0.3333`, p50/p95/p99 `14.77/18.05/19.17 ms` (p95 std `0.57 ms`).
-  - All paired test ablations overlap zero.
-- **Generation Quality:** `not_run` (no LLM API credentials or reachable Ollama instance in this environment).
-- **Human Claim-Entailment Calibration:** `not_run` (`0/14` rows human-labelled in `evaluation/calibration/unlabelled_candidates.jsonl`; no synthetic or model-generated labels substituted).
+- **`smoke_v1` (`7fa456e4718b0e42`, `4` docs / `6` cases / `4` chunks):** `hybrid` Recall@5 `1.0000`, MRR `1.0000`, Abstention F1 `1.0000`, p50/p95/p99 `9.96/13.63/15.18 ms`.
+- **Effect of enforcing `split_specific` corpora & separating web-only temporal questions on `benchmark_v3`:**
+  - Val `hybrid` moved from `0.8596/0.9474/0.9181` (shared `50` docs, web-only queries penalized) -> **`0.9400/1.0000/0.9900`** (`25` val docs, `7` web-only queries excluded from local retrieval), Abstention F1 `0.2500` -> `0.4706`.
+  - Test `hybrid` moved from `0.8333/0.9474/0.9035` -> **`0.8922/0.9608/0.9412`** (`25` test docs, `6` web-only queries excluded), Abstention F1 `0.3333` -> `0.4211`.
+  - Note: all paired ablations (`hybrid` vs `bm25`, `hybrid` vs `dense`, `hybrid_rerank` vs `hybrid`) still have 95% CIs overlapping zero -> reranker remains disabled by default.
+  - Note on `benchmark_v2` temporal routing line: legacy `benchmark_v2` tags corpus-scoped historical items as `category="temporal"` without the new `requires_web` field, so `temporal_routing` is informative only on `benchmark_v3` (val `0.9000`, test `1.0000`).
+- **Conversation Runner (`deterministic_fake_rewrite_retrieval_only`, `llm_called=False`):**
+  - Val (`n=9`): topic hit `0.8889` (`8/9`; 1 `ellipsis` case abstained), carry-over violations `0`, poison violations `0`.
+  - Test (`n=9`): topic hit `1.0000` (`9/9`), carry-over violations `0`, poison violations `0`.
+- **Tenant Isolation Runner (`fastapi_api_key_http_and_ui_session_sync`):** val `4/4` (`0` leaks), test `4/4` (`0` leaks).
+- **Binary OCR & Visual Chart (`benchmark_v3`):** Windows host reports `ocr_not_run` (`2` pending binary docs per split because Tesseract is absent); `ocr_noisy_markdown` (`16` cases) is reported separately and never presented as binary OCR evidence. Visual chart abstention (`VISUAL_CONTENT_NOT_ANALYZED` + 0 chunks): val `1/1`, test `1/1`. Real Tesseract OCR evaluation executes on Linux GitHub Actions CI (`release-evidence` artifact).
+- **Web Verification Fixtures (`mocked_search_and_http_boundary_no_oracle_ids`):** `benchmark_v3` temporal accuracy `1.0000`, conflict precision/recall/F1 `1.0000`/`0.8000`/`0.8889`, date coverage `0.5556`, authoritative rate `0.4444`.
+- **Generation Quality:** `not_run` (no LLM credentials or Ollama instance available).
+- **Human Claim-Entailment Calibration:** `not_run` (`0/105` human-labelled rows across `evaluation/calibration/annotator_a_blind.jsonl` and `annotator_b_blind.jsonl`).
+
+## Abstention Trade-Off Analysis (`benchmark_v3` Validation Only)
+
+Conservative default (`min_dense=0.58, min_bm25=5.0`) was preserved rather than raising thresholds to inflate retrieval F1 at the cost of answerable recall (raising to `min_dense=0.70, min_bm25=9.0` previously lost `7` answerable validation queries, ~12% recall loss, while still missing adjacent entity-sharing unanswerables like `RPB-204 molar mass`). Generation-stage abstention remains `not_run` pending live LLM evaluation.
 
 ## Reproducing
 
@@ -65,7 +58,4 @@ uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchm
 uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split validation --with-reranker --latency-trials 3
 uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split test --latency-trials 3
 uv run python -m evaluation.report --check-readme
-# Live generation evaluation (requires KR_GEMINI_API_KEY, KR_OPENROUTER_API_KEY, KR_NVIDIA_API_KEY, or running Ollama):
-uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split validation --run-generation --provider gemini
-uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split test --run-generation --provider gemini
 ```
