@@ -1,19 +1,42 @@
 # Changelog
 
-## 2.0.0 — Full Architecture, Security, Retrieval & Evaluation Overhaul
+## 2.0.0-rc1 — Audit Remediation, Security Hardening, Identity Fixes & Expanded Evaluation
 
-### Breaking Changes
-- Migrated codebase to `src/knowledge_radar/` with `pyproject.toml` and `uv.lock`; removed `requirements.txt`.
-- Replaced duplicated root `app.py`, `deployments/fastapi_app/`, `deployments/streamlit_app/`, `templates/index.html`, `modules/`, `extractors/`, and `example_extraction.py` with one FastAPI factory (`knowledge_radar.api.app:create_app`, `/api/v1`) and one thin Streamlit UI (`src/knowledge_radar/ui/streamlit_app.py`).
-- Removed `cloud_base_url` and client-supplied `tenant_id` from public request schemas.
-- Enabled loopback-only restriction for `KR_AUTH_MODE=local` and mandatory API keys (`KR_AUTH_MODE=api_key`) for non-local deployments.
+Release candidate status because live LLM generation evaluation remains `not_run` (no provider credentials/Ollama available) and human-labelled claim-entailment calibration has not yet been conducted.
 
-### Major Fixes
-- Replaced CRC32 hash vectors with real local ONNX embeddings (`BAAI/bge-small-en-v1.5` via FastEmbed), inverted-index Okapi BM25, Reciprocal Rank Fusion (`k=60`), optional real cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2`, off by default), diversity caps, near-duplicate filtering, and calibrated abstention thresholds.
-- Replaced in-memory lists and unused ChromaDB with persistent SQLite (WAL mode) storing documents, versions, chunks, float32 BLOB embeddings, sessions, turns, jobs, and evaluation run metadata with strict tenant scoping.
-- Replaced string-sentinel errors, filename+size deduplication, and blind text flattening with typed exceptions, `tenant_id + SHA-256 + parser_version` dedup/versioning, structure-aware token-bounded chunking with repeated table headers, and end-to-end provenance mapped to `[E#]` citations.
-- Replaced token-overlap faithfulness, fake citation validity, and word-count token totals with deterministic citation validation, optional entailment claim verification (`not_verified` when unconfigured), real provider token usage (or `null`), and `finish_reason` truncation reporting.
-- Hardened SSRF (IP-pinned HTTP client with TLS SNI verification and manual redirect checks), CORS, trusted hosts, CSRF checks, rate limiting, streaming upload limits, magic-byte sniffing, PDF/image DoS bounds, prompt-injection delimiters, secret redaction, and UI XSS sanitization.
+### Release Gates & Dependencies
+- Fixed all 22 mypy errors across 10 modules (pinned HTTPS connection, optional SDK imports, PyMuPDF iteration/bboxes, Pillow types, FastEmbed constructors, `EmbeddingProvider.dimension` property, Streamlit warning variable).
+- Upgraded `pillow>=13.0.0,<14.0.0` in `pyproject.toml` and regenerated `uv.lock`; clean `pip-audit` passes with zero vulnerabilities.
+- Updated `Dockerfile` to install strictly from `uv.lock` via pinned `ghcr.io/astral-sh/uv:0.12.13` with fail-closed production defaults (`KR_ENV=production`, `KR_AUTH_MODE=api_key`, `KR_ALLOW_BYOK=false`).
+- Extended CI with README/report metric consistency check and Docker build + startup smoke tests.
 
-### Removed Invalid Code & Claims
-- Removed evaluation-only retrieval/reranker/web-snapshot adapters, extractive sentence-copy generation scripts (`exp05`/`exp06a`), hardcoded conflict rules, invalid plots/CSVs, stale docs, hardcoded `41/41` and `97.86% Recall@5` / `95.87% Faithfulness` badges, and `chromadb`/`openai`/`pypdf`/`pdfplumber` dependencies.
+### Data-Loss, Identity & Lifecycle Fixes
+- New file uploads now receive unique logical source keys instead of filename-based keys so two different `policy.md` files coexist; updating/versioning requires explicit `document_id`.
+- Webpage canonicalization accepts `<link rel="canonical">` only on the same registrable site (keeping shared-hosting subdomains isolated), stores `fetched_url`, `final_url`, `claimed_canonical_url`, and separates `published_at` from `modified_at`.
+- Wired `GET /api/v1/documents/{document_id}/versions` and `DELETE /api/v1/jobs/{job_id}` (with cancel race fix before commit and Streamlit UI exposure).
+
+### Security & Transport Hardening
+- Failed closed on `KR_ALLOW_BYOK=false`, `KR_ALLOW_ARBITRARY_MODELS=false`, `KR_ALLOW_LOCAL_CUSTOM_PROVIDER=false`, `KR_ALLOW_NONSTANDARD_WEB_PORTS=false`, and enforced production key-length/auth startup invariants plus upfront `403` enforcement in `QueryService`.
+- Replaced unused cookie-only CSRF stub with local-mode `Origin`/`Referer` + required `X-KR-Local-Request: 1` (or `X-KR-Local-Secret` when `KR_CSRF_SECRET` is configured).
+- Hardened Streamlit with non-loopback bind guardrail, principal-switch state wipe, bounded upload reads, background job polling/cancel, and markdown image-scheme sanitization.
+- Routed admin `CUSTOM` LLM provider through IP-pinned `SafeHTTPClient.post_json` (single DNS resolution).
+- Escaped all XML prompt attributes, neutralized boundary tags, moved prior turns into `<untrusted_conversation_history trusted="false">`, and stripped invalid `[E#]` citations while flagging them.
+- Added total fetch deadlines, port `80`/`443` policy, header/decompression-bomb caps, IDNA normalization, and HTTPS-downgrade rejection in `SafeHTTPClient`.
+
+### AI Behavior, Ingestion & Provenance
+- Fixed temporal classifier so generic verbs (`explain`, `describe`) never cancel explicit freshness signals; handled historical `"as of YYYY"` scoping; gated optional LLM classifier behind `KR_ENABLE_TEMPORAL_LLM_CLASSIFIER`.
+- Replaced `(referring to: ...)` query-rewrite appending with structured entity, possessive/subject pronoun, ellipsis, comparison, and return-to-topic rewriting.
+- Upgraded `WebVerifier` to chunk full pages with BM25 selection, sanitize search queries before DuckDuckGo, tighten heuristic authority (no blanket `docs.*`/`.edu`), and compare sentence pairs across chunks rather than first lines.
+- Parallelized claim verification with bounded concurrency and explicit self-verification bias warnings.
+- Wired configured embedding cache tokenizer into chunking with explicit `APPROXIMATE_TOKENIZER` warnings (no silent regex fallback), added PDF bboxes/link targets/offset quality, merged PDF OCR with native text/tables under timeouts, removed global `Image.MAX_IMAGE_PIXELS` mutation, handled multi-frame images, strictly parsed YouTube hostnames with caps, handled invalid charsets, enforced strict UTF-8 text uploads, offloaded blocking API calls to threads, and added optimistic index-version checks to reindexing.
+
+### Evaluation & Dead-Code Cleanup
+- Fixed generation citation metric bug (uses stable document identity instead of display title).
+- Expanded `generation_runner.py` to score unanswerables/ambiguous, temporal web fixtures, multi-surface injections, numeric/date facts, and stage-based failure taxonomy.
+- Expanded `benchmark_v2` to v2.1.0 (`76` docs, `156` cases: `79` val / `77` test) with zero leakage, LF-normalized dataset hashing, expanded config hash, `EvaluationRunRepository` persistence (`--record-db`), and `python -m evaluation.report --check-readme`.
+- Removed unused `ChunkRepository.get_index_metadata`, `AppContainer.eval_repo`, `VisionProvider`, and `LLMRouter.complete(..., fallbacks=...)`.
+- Re-calibrated hybrid retrieval gate on validation only (`F1` `0.1818` -> `0.4615` on `benchmark_v2` val with `66/66` answerables preserved).
+
+## 2.0.0 (Prior Baseline `243753e`) — Architecture, Retrieval & Evaluation Overhaul
+
+- Migrated to `src/knowledge_radar/` with `pyproject.toml`, `uv.lock`, FastAPI `/api/v1`, single Streamlit UI, SQLite WAL + NumPy exact search (removed ChromaDB, CRC32 hash vectors, duplicate apps/templates, evaluation-only adapters, extractive sentence-copy scripts, and hardcoded badges).
