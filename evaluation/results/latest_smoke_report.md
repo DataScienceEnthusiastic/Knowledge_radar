@@ -4,10 +4,10 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 
 ## Run Metadata
 
-- Timestamp (UTC): `2026-12-21T17:21:52.141583+00:00`
-- Git commit: `3b40b6a`
-- Code tree hash: `ed914df476b3d6ae`
-- Release tree hash: `e5da7e214e0f34b4`
+- Timestamp (UTC): `2026-12-21T17:59:18.341054+00:00`
+- Git commit: `da32fcf`
+- Code tree hash: `b5499b112eb36f04`
+- Release tree hash: `3939703975ec2a67`
 - Dataset: `smoke_v1` (hash: `7fa456e4718b0e42`)
 - Dataset type: `synthetic_smoke`
 - Corpus mode: `shared_corpus` (indexed docs: `4`)
@@ -32,19 +32,23 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 ## Ingestion
 
 - Success rate: `1.0000` (4/4, chunks=4, empty_or_ocr_pending=0)
-- Total ingestion time: `801.07 ms`
+- Total ingestion time: `1486.75 ms`
 
 ## Binary OCR & Visual Chart Evaluation
 
 - OCR status: `not_applicable` — not executed (pending binary docs: `0`)
 
+## Temporal Routing (Separated from Local Retrieval)
+
+- Status: `not_applicable` — Dataset lacks explicit requires_web/expected_temporal_intent schema.
+
 ## Retrieval & Abstention (95% Bootstrap CI)
 
 | Strategy | Recall@1 | Recall@5 | MRR | nDCG@5 | Chunk Hit@5 | Abstention F1 | Latency p50/p95/p99 (ms) | p95 std (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `bm25` | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 | 0.06/0.10/0.13 | 0.03 |
-| `dense` | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 | 9.84/13.05/14.60 | 1.47 |
-| `hybrid` | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 | 9.96/13.63/15.18 | 1.46 |
+| `bm25` | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 [0.0000, 1.0000] (n=4) | 0.5000 | 0.13/0.30/0.33 | 0.08 |
+| `dense` | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 | 13.52/16.70/17.04 | 0.70 |
+| `hybrid` | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 [1.0000, 1.0000] (n=4) | 1.0000 | 13.36/16.78/17.10 | 0.30 |
 
 ### Hybrid Per-Category Recall@5
 

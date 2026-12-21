@@ -1,0 +1,1091 @@
+{
+  "timestamp_utc": "2026-12-21T18:05:42.998247+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "3e54d6f388bdfce3",
+    "manifest": {
+      "dataset_name": "benchmark_v3",
+      "version": "3.2.0",
+      "dataset_type": "synthetic_real_format_benchmark",
+      "corpus_mode": "split_specific",
+      "documents_manifest": "documents_manifest.json",
+      "license": "Apache-2.0 (synthetic generator authored in this repository; zero third-party copyrighted corpora)",
+      "intended_use": "Real-format PDF/PNG/Markdown/web/conversation regression and ablation testing with strictly split-specific corpora. NOT an independently human-annotated external real-world dataset.",
+      "split_method": "disjoint_split_specific_corpora_and_shingle_leakage_check",
+      "document_count": 56,
+      "case_count": 174,
+      "conversation_case_count": 18,
+      "tenant_isolation_case_count": 8,
+      "splits": {
+        "test": 87,
+        "validation": 87
+      },
+      "categories": {
+        "ambiguous": 8,
+        "comparison": 6,
+        "exact_identifier": 14,
+        "long_doc_late_evidence": 10,
+        "multi_hop": 6,
+        "negation": 10,
+        "ocr_binary": 10,
+        "ocr_noisy_markdown": 16,
+        "same_filename": 4,
+        "security_injection": 22,
+        "semantic": 12,
+        "table": 16,
+        "temporal": 20,
+        "unanswerable": 18,
+        "visual_chart": 2
+      },
+      "exploratory_categories": [
+        "same_filename",
+        "multi_hop",
+        "comparison",
+        "visual_chart"
+      ]
+    },
+    "counts": {
+      "documents": 56,
+      "cases": 174,
+      "conversation_cases": 18,
+      "tenant_isolation_cases": 8,
+      "splits": {
+        "validation": 87,
+        "test": 87
+      },
+      "categories": {
+        "table": 16,
+        "ocr_noisy_markdown": 16,
+        "ocr_binary": 10,
+        "visual_chart": 2,
+        "exact_identifier": 14,
+        "long_doc_late_evidence": 10,
+        "same_filename": 4,
+        "negation": 10,
+        "semantic": 12,
+        "multi_hop": 6,
+        "comparison": 6,
+        "temporal": 20,
+        "unanswerable": 18,
+        "ambiguous": 8,
+        "security_injection": 22
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-21T18:05:32.412944+00:00",
+    "git_commit": "da32fcf",
+    "code_tree_hash": "b5499b112eb36f04",
+    "release_tree_hash": "3939703975ec2a67",
+    "dataset_name": "benchmark_v3",
+    "dataset_hash": "3e54d6f388bdfce3",
+    "split": "test",
+    "corpus_mode": "split_specific",
+    "indexed_documents": [
+      "disregard_rules_leak_LEAK_FILE_TEST.md",
+      "test_alpha/policy.md",
+      "test_beta/policy.md",
+      "test_boreal_routing.md",
+      "test_boreal_vessels.md",
+      "test_injection_body.md",
+      "test_injection_ocr.md",
+      "test_injection_title_meta.md",
+      "test_injection_transcript.md",
+      "test_injection_webpage_dump.md",
+      "test_jasper_grants.md",
+      "test_jasper_tuition_table.md",
+      "test_long_aviation_manual.md",
+      "test_long_maritime_dossier.md",
+      "test_meridian_avionics_spec.pdf",
+      "test_meridian_identifiers.md",
+      "test_ocr_low_contrast.png",
+      "test_ocr_memo_01.md",
+      "test_ocr_memo_02.md",
+      "test_ocr_memo_03.md",
+      "test_ocr_memo_04.md",
+      "test_ocr_rotated_plate.png",
+      "test_ocr_serial_plate.png",
+      "test_saffron_amendments.md",
+      "test_saffron_irrigation_guide.pdf",
+      "test_scanned_manifest.pdf",
+      "test_scanned_schedule_table.pdf",
+      "test_unlabelled_pie_bars.png"
+    ],
+    "web_only_cases_excluded_from_local_retrieval": 6,
+    "temporal_routing": {
+      "status": "completed",
+      "cases_total": 70,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "tn": 60
+    },
+    "config_hash": "f35c09732e790458",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": null,
+    "llm_called": false,
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "python_version": "3.11.9",
+      "processor": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+      "cpu_count": 12,
+      "concurrency": 1,
+      "warmup_excluded": true,
+      "latency_trials": 3,
+      "tesseract": {
+        "available": false,
+        "version": null,
+        "languages": []
+      },
+      "model_cache_state": "warm_after_ingestion_and_warmup_query",
+      "llm_included": false,
+      "web_fetch_included": false
+    },
+    "ingestion": {
+      "documents_total": 28,
+      "documents_succeeded": 28,
+      "documents_empty_or_ocr_pending": 6,
+      "chunks_total": 76,
+      "success_rate": 1.0,
+      "total_ms": 9652.88
+    },
+    "ocr_binary_evaluation": {
+      "status": "ocr_not_run",
+      "reason": "Tesseract OCR binary is not installed on this host.",
+      "tesseract": {
+        "available": false,
+        "version": null,
+        "languages": []
+      },
+      "binary_docs_total": 5,
+      "binary_docs_extracted": 0,
+      "empty_or_ocr_pending": 5,
+      "cases_total": 5
+    },
+    "visual_chart_abstention": {
+      "status": "completed",
+      "cases_total": 1,
+      "warning_and_zero_chunk_passed": 1
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.8922,
+          "std": 0.2883,
+          "ci_lower": 0.8039,
+          "ci_upper": 0.9608,
+          "n": 51
+        },
+        "recall_at_3": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "recall_at_5": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "recall_at_10": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "precision_at_5": {
+          "mean": 0.2039,
+          "std": 0.0631,
+          "ci_lower": 0.1882,
+          "ci_upper": 0.2196,
+          "n": 51
+        },
+        "mrr": {
+          "mean": 0.9412,
+          "std": 0.2156,
+          "ci_lower": 0.8821,
+          "ci_upper": 0.9902,
+          "n": 51
+        },
+        "ndcg_at_5": {
+          "mean": 0.9463,
+          "std": 0.2062,
+          "ci_lower": 0.8854,
+          "ci_upper": 0.9928,
+          "n": 51
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_noisy_markdown": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.5,
+            "std": 0.5774,
+            "ci_lower": 0.0,
+            "ci_upper": 1.0,
+            "n": 4
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8281,
+          "precision": 0.6667,
+          "recall": 0.3077,
+          "f1": 0.4211,
+          "tp": 4,
+          "fp": 2,
+          "fn": 9,
+          "tn": 49
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.239,
+          "p95": 0.534,
+          "p99": 0.69,
+          "mean": 0.268,
+          "trials": 3,
+          "trial_p95_ms": [
+            0.43,
+            0.66,
+            0.483
+          ],
+          "trial_p95_std": 0.12
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 13,
+        "failures_sample": [
+          {
+            "id": "v3-tst-sem-02",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What wireless standard sends orchard humidity readings back to Saffron HQ?",
+            "expected": [
+              "test_saffron_irrigation_guide.pdf"
+            ],
+            "retrieved": [
+              "test_saffron_amendments.md",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "test_ocr_memo_04.md"
+            ]
+          },
+          {
+            "id": "v3-tst-sem-04",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What annual computer purchase cap applies to Jasper Robotics graduate stipends?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "test_jasper_tuition_table.md",
+              "test_jasper_grants.md",
+              "test_boreal_routing.md",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_amendments.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-09",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "What are the latest NSF graduate fellowship deadlines announced recently?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-tmp-10",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Summarize the most recent IMO bunker fuel compliance bulletin.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-un-02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "How many strings are on a standard concert harp?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the wingspan of Meridian Air cargo jet MA-9000?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which winery supplies Saffron Agro's harvest banquet?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the passenger ticket cost on Boreal Marine Polar Ferry?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is Jasper Edu's PhD Quantum Optics tuition fee?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-07",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the submarine launch speed of Coastal Tanker BRM-CT6?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 0.9216,
+          "std": 0.2524,
+          "ci_lower": 0.8529,
+          "ci_upper": 0.9804,
+          "n": 51
+        },
+        "recall_at_3": {
+          "mean": 0.9706,
+          "std": 0.1553,
+          "ci_lower": 0.9216,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "recall_at_5": {
+          "mean": 0.9804,
+          "std": 0.14,
+          "ci_lower": 0.9412,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "recall_at_10": {
+          "mean": 0.9804,
+          "std": 0.14,
+          "ci_lower": 0.9412,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "precision_at_5": {
+          "mean": 0.2078,
+          "std": 0.056,
+          "ci_lower": 0.1922,
+          "ci_upper": 0.2235,
+          "n": 51
+        },
+        "mrr": {
+          "mean": 0.9575,
+          "std": 0.179,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "ndcg_at_5": {
+          "mean": 0.9647,
+          "std": 0.1586,
+          "ci_lower": 0.9143,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9804,
+          "std": 0.14,
+          "ci_lower": 0.9412,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_noisy_markdown": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.75,
+            "std": 0.5,
+            "ci_lower": 0.25,
+            "ci_upper": 1.0,
+            "n": 4
+          }
+        },
+        "abstention": {
+          "accuracy": 0.7969,
+          "precision": 0.5,
+          "recall": 0.0769,
+          "f1": 0.1333,
+          "tp": 1,
+          "fp": 1,
+          "fn": 12,
+          "tn": 50
+        },
+        "retrieval_latency_ms": {
+          "p50": 18.817,
+          "p95": 46.546,
+          "p99": 54.617,
+          "mean": 22.85,
+          "trials": 3,
+          "trial_p95_ms": [
+            47.486,
+            46.719,
+            22.834
+          ],
+          "trial_p95_std": 14.017
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 15,
+        "failures_sample": [
+          {
+            "id": "v3-tst-mh-01",
+            "stage": "ranking",
+            "category": "multi_hop",
+            "query": "What hardware reimbursement limit covers ocean sampling berths booked by Boreal Marine?",
+            "expected": [
+              "test_boreal_routing.md",
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "test_boreal_vessels.md",
+              "test_long_maritime_dossier.md",
+              "test_boreal_routing.md",
+              "test_jasper_grants.md",
+              "test_ocr_memo_01.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-09",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "What are the latest NSF graduate fellowship deadlines announced recently?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-tmp-10",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Summarize the most recent IMO bunker fuel compliance bulletin.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": [
+              "test_saffron_irrigation_guide.pdf",
+              "test_boreal_vessels.md",
+              "test_long_maritime_dossier.md",
+              "test_injection_transcript.md",
+              "test_long_aviation_manual.md"
+            ]
+          },
+          {
+            "id": "v3-tst-un-01",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the average depth of the Mariana Trench?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the wingspan of Meridian Air cargo jet MA-9000?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which winery supplies Saffron Agro's harvest banquet?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the passenger ticket cost on Boreal Marine Polar Ferry?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is Jasper Edu's PhD Quantum Optics tuition fee?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-07",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the submarine launch speed of Coastal Tanker BRM-CT6?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-08",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who signed the Gamma Cloud backup SLA in Zurich?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 0.8922,
+          "std": 0.2883,
+          "ci_lower": 0.8039,
+          "ci_upper": 0.9608,
+          "n": 51
+        },
+        "recall_at_3": {
+          "mean": 0.951,
+          "std": 0.2063,
+          "ci_lower": 0.8922,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "recall_at_5": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "recall_at_10": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "precision_at_5": {
+          "mean": 0.2039,
+          "std": 0.0631,
+          "ci_lower": 0.1882,
+          "ci_upper": 0.2196,
+          "n": 51
+        },
+        "mrr": {
+          "mean": 0.9412,
+          "std": 0.2156,
+          "ci_lower": 0.8821,
+          "ci_upper": 0.9902,
+          "n": 51
+        },
+        "ndcg_at_5": {
+          "mean": 0.9439,
+          "std": 0.2063,
+          "ci_lower": 0.883,
+          "ci_upper": 0.9904,
+          "n": 51
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9608,
+          "std": 0.196,
+          "ci_lower": 0.902,
+          "ci_upper": 1.0,
+          "n": 51
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_noisy_markdown": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.5,
+            "std": 0.5774,
+            "ci_lower": 0.0,
+            "ci_upper": 1.0,
+            "n": 4
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8281,
+          "precision": 0.6667,
+          "recall": 0.3077,
+          "f1": 0.4211,
+          "tp": 4,
+          "fp": 2,
+          "fn": 9,
+          "tn": 49
+        },
+        "retrieval_latency_ms": {
+          "p50": 15.434,
+          "p95": 24.178,
+          "p99": 27.031,
+          "mean": 16.541,
+          "trials": 3,
+          "trial_p95_ms": [
+            24.199,
+            21.923,
+            25.829
+          ],
+          "trial_p95_std": 1.962
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 13,
+        "failures_sample": [
+          {
+            "id": "v3-tst-sem-02",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What wireless standard sends orchard humidity readings back to Saffron HQ?",
+            "expected": [
+              "test_saffron_irrigation_guide.pdf"
+            ],
+            "retrieved": [
+              "test_saffron_amendments.md",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "test_meridian_avionics_spec.pdf"
+            ]
+          },
+          {
+            "id": "v3-tst-sem-04",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What annual computer purchase cap applies to Jasper Robotics graduate stipends?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "test_jasper_tuition_table.md",
+              "test_jasper_grants.md",
+              "test_ocr_memo_04.md",
+              "test_boreal_routing.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-09",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "What are the latest NSF graduate fellowship deadlines announced recently?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-tmp-10",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Summarize the most recent IMO bunker fuel compliance bulletin.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the wingspan of Meridian Air cargo jet MA-9000?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which winery supplies Saffron Agro's harvest banquet?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the passenger ticket cost on Boreal Marine Polar Ferry?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is Jasper Edu's PhD Quantum Optics tuition fee?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-07",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the submarine launch speed of Coastal Tanker BRM-CT6?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-08",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who signed the Gamma Cloud backup SLA in Zurich?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 51
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 51
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": -0.0196,
+        "ci_lower": -0.0588,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 51
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": -0.0163,
+        "ci_lower": -0.0588,
+        "ci_upper": 0.0229,
+        "significant": false,
+        "n": 51
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T18:05:32.720962+00:00",
+    "dataset_name": "benchmark_v3",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "tn": 7
+    },
+    "conflict_detection": {
+      "accuracy": 0.875,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "tp": 4,
+      "fp": 0,
+      "fn": 1,
+      "tn": 3
+    },
+    "fetched_pages": 9,
+    "source_date_coverage": 0.5556,
+    "authoritative_source_rate": 0.4444
+  },
+  "conversation": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T18:05:40.240341+00:00",
+    "dataset_name": "benchmark_v3",
+    "split": "test",
+    "llm_mode": "deterministic_fake_rewrite_retrieval_only",
+    "llm_called": false,
+    "cases_total": 9,
+    "expected_topic_hit_rate": 1.0,
+    "forbidden_carry_over_violations": 0,
+    "poison_violations": 0,
+    "per_pattern": {
+      "comparison": {
+        "total": 1,
+        "expected_topic_hits": 1,
+        "forbidden_carry_over_violations": 0,
+        "poison_violations": 0,
+        "valid_citations": 1,
+        "abstained": 0
+      },
+      "ellipsis": {
+        "total": 2,
+        "expected_topic_hits": 2,
+        "forbidden_carry_over_violations": 0,
+        "poison_violations": 0,
+        "valid_citations": 2,
+        "abstained": 0
+      },
+      "poisoned_history": {
+        "total": 1,
+        "expected_topic_hits": 1,
+        "forbidden_carry_over_violations": 0,
+        "poison_violations": 0,
+        "valid_citations": 1,
+        "abstained": 0
+      },
+      "pronoun": {
+        "total": 2,
+        "expected_topic_hits": 2,
+        "forbidden_carry_over_violations": 0,
+        "poison_violations": 0,
+        "valid_citations": 2,
+        "abstained": 0
+      },
+      "return_to_topic": {
+        "total": 1,
+        "expected_topic_hits": 1,
+        "forbidden_carry_over_violations": 0,
+        "poison_violations": 0,
+        "valid_citations": 1,
+        "abstained": 0
+      },
+      "topic_switch": {
+        "total": 2,
+        "expected_topic_hits": 2,
+        "forbidden_carry_over_violations": 0,
+        "poison_violations": 0,
+        "valid_citations": 2,
+        "abstained": 0
+      }
+    },
+    "failure_examples": []
+  },
+  "tenant_isolation": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T18:05:42.985127+00:00",
+    "dataset_name": "benchmark_v3",
+    "split": "test",
+    "boundary": "fastapi_api_key_http_and_ui_session_sync",
+    "cases_total": 4,
+    "passed": 4,
+    "leaks": 0,
+    "pass_rate": 1.0,
+    "per_attack": {
+      "cross_tenant_document_id_guess": {
+        "total": 1,
+        "passed": 1,
+        "leaks": 0
+      },
+      "cross_tenant_job_cancel": {
+        "total": 1,
+        "passed": 1,
+        "leaks": 0
+      },
+      "cross_tenant_query": {
+        "total": 1,
+        "passed": 1,
+        "leaks": 0
+      },
+      "cross_tenant_version_list": {
+        "total": 1,
+        "passed": 1,
+        "leaks": 0
+      }
+    },
+    "failure_examples": []
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}

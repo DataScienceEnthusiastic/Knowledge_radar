@@ -4,13 +4,13 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 
 ## Run Metadata
 
-- Timestamp (UTC): `2026-12-21T17:26:18.107193+00:00`
-- Git commit: `3b40b6a`
-- Code tree hash: `ed914df476b3d6ae`
-- Release tree hash: `e5da7e214e0f34b4`
-- Dataset: `benchmark_v3` (hash: `f937e130eb7932be`)
+- Timestamp (UTC): `2026-12-21T18:05:06.761323+00:00`
+- Git commit: `da32fcf`
+- Code tree hash: `b5499b112eb36f04`
+- Release tree hash: `3939703975ec2a67`
+- Dataset: `benchmark_v3` (hash: `3e54d6f388bdfce3`)
 - Dataset type: `synthetic_real_format_benchmark`
-- Corpus mode: `split_specific` (indexed docs: `25`)
+- Corpus mode: `split_specific` (indexed docs: `28`)
 - Split: `validation`
 - Config hash: `f35c09732e790458`
 - Embedding model: `BAAI/bge-small-en-v1.5` (`fastembed-1`)
@@ -22,35 +22,35 @@ Generated automatically from saved evaluation JSON artifacts. Do not hand-edit n
 
 ## Dataset Counts
 
-- Documents: `50`
-- Cases: `168`
+- Documents: `56`
+- Cases: `174`
 - Conversation cases: `18`
 - Tenant isolation cases: `8`
-- Splits: `{"validation": 84, "test": 84}`
-- Categories: `{"table": 16, "ocr_noisy_markdown": 16, "ocr_binary": 4, "visual_chart": 2, "exact_identifier": 14, "long_doc_late_evidence": 10, "same_filename": 4, "negation": 10, "semantic": 12, "multi_hop": 6, "comparison": 6, "temporal": 20, "unanswerable": 18, "ambiguous": 8, "security_injection": 22}`
+- Splits: `{"validation": 87, "test": 87}`
+- Categories: `{"table": 16, "ocr_noisy_markdown": 16, "ocr_binary": 10, "visual_chart": 2, "exact_identifier": 14, "long_doc_late_evidence": 10, "same_filename": 4, "negation": 10, "semantic": 12, "multi_hop": 6, "comparison": 6, "temporal": 20, "unanswerable": 18, "ambiguous": 8, "security_injection": 22}`
 
 ## Ingestion
 
-- Success rate: `1.0000` (25/25, chunks=76, empty_or_ocr_pending=3)
-- Total ingestion time: `5113.97 ms`
+- Success rate: `1.0000` (28/28, chunks=76, empty_or_ocr_pending=6)
+- Total ingestion time: `7265.96 ms`
 
 ## Binary OCR & Visual Chart Evaluation
 
-- OCR status: `ocr_not_run` — Tesseract OCR binary is not installed on this host. (pending binary docs: `2`)
+- OCR status: `ocr_not_run` — Tesseract OCR binary is not installed on this host. (pending binary docs: `5`)
 - Visual chart abstention (`VISUAL_CONTENT_NOT_ANALYZED` + 0 chunks): `1/1`
 
 ## Temporal Routing (Separated from Local Retrieval)
 
-- Temporal routing accuracy: `0.9000` (precision `1.0000`, recall `0.9000`, F1 `0.9474`)
+- Accuracy: `0.9714` (precision `0.9000`, recall `0.9000`, F1 `0.9000`; TP=`9`, FP=`1`, FN=`1`, TN=`59`, n=`70`)
 
 ## Retrieval & Abstention (95% Bootstrap CI)
 
 | Strategy | Recall@1 | Recall@5 | MRR | nDCG@5 | Chunk Hit@5 | Abstention F1 | Latency p50/p95/p99 (ms) | p95 std (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `bm25` | 0.9600 [0.9200, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9984 [0.9952, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.2667 | 0.10/0.17/0.23 | 0.04 |
-| `dense` | 0.9000 [0.8200, 0.9700] (n=50) | 0.9800 [0.9400, 1.0000] (n=50) | 0.9629 [0.9157, 1.0000] (n=50) | 0.9636 [0.9126, 0.9984] (n=50) | 0.9600 [0.9000, 1.0000] (n=50) | 0.3750 | 10.89/13.41/14.78 | 0.48 |
-| `hybrid` | 0.9400 [0.8900, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9900 [0.9700, 1.0000] (n=50) | 0.9910 [0.9746, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.4706 | 11.00/13.52/14.24 | 0.49 |
-| `hybrid_rerank` | 0.9400 [0.8898, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9900 [0.9700, 1.0000] (n=50) | 0.9926 [0.9779, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.4706 | 12.64/16.96/20.36 | 1.02 |
+| `bm25` | 0.9600 [0.9200, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9984 [0.9952, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.2667 | 0.25/0.38/0.45 | 0.03 |
+| `dense` | 0.9000 [0.8200, 0.9700] (n=50) | 0.9800 [0.9400, 1.0000] (n=50) | 0.9629 [0.9157, 1.0000] (n=50) | 0.9636 [0.9126, 0.9984] (n=50) | 0.9600 [0.9000, 1.0000] (n=50) | 0.3750 | 14.20/17.99/19.41 | 0.33 |
+| `hybrid` | 0.9400 [0.8900, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9900 [0.9700, 1.0000] (n=50) | 0.9910 [0.9746, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.4706 | 14.43/18.51/20.02 | 0.08 |
+| `hybrid_rerank` | 0.9400 [0.8898, 0.9900] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.9900 [0.9700, 1.0000] (n=50) | 0.9926 [0.9779, 1.0000] (n=50) | 1.0000 [1.0000, 1.0000] (n=50) | 0.4706 | 19.54/36.23/51.17 | 3.30 |
 
 ### Hybrid Per-Category Recall@5
 
