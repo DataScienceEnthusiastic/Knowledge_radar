@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import MutableMapping
 from typing import Any
 
 import streamlit as st
@@ -41,7 +42,7 @@ def _check_local_bind_guardrail(container: AppContainer) -> bool:
 
 
 def _sync_principal_session_state(
-    state: dict[str, Any],
+    state: MutableMapping[str, Any],
     principal: Principal,
     container: AppContainer,
 ) -> str:
