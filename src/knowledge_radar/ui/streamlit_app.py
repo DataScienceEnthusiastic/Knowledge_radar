@@ -42,7 +42,7 @@ def _check_local_bind_guardrail(container: AppContainer) -> bool:
 
 
 def _sync_principal_session_state(
-    state: MutableMapping[str, Any],
+    state: MutableMapping[Any, Any],
     principal: Principal,
     container: AppContainer,
 ) -> str:
