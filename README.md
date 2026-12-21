@@ -49,30 +49,30 @@ docker run --rm -p 8000:8000 `
 
 ## Evaluation Summary (Generated Artifacts Only)
 
-All numbers below come directly from saved artifacts generated at commit `3b40b6a` (`code_tree_hash` `ed914df476b3d6ae`, `release_tree_hash` `e5da7e214e0f34b4`, `config_hash` `f35c09732e790458`, embedding model `BAAI/bge-small-en-v1.5`, `fastembed-1`, Windows-10 / Python 3.11.9 / 12 CPUs, concurrency `1`, `3` latency trials after warmup, retrieval-only latency excluding LLM/web fetch):
+All numbers below come directly from saved artifacts generated at commit `da32fcf` (`code_tree_hash` `b5499b112eb36f04`, `release_tree_hash` `3939703975ec2a67`, `config_hash` `f35c09732e790458`, embedding model `BAAI/bge-small-en-v1.5`, `fastembed-1`, Windows-10 / Python 3.11.9 / 12 CPUs, concurrency `1`, `3` latency trials after warmup, retrieval-only latency excluding LLM/web fetch):
 
 - `smoke_v1` (`shared_corpus`, hash `7fa456e4718b0e42`, 4 docs / 6 cases / 4 chunks): `hybrid` Recall@5 `1.0000`, MRR `1.0000`, Abstention F1 `1.0000` ([`latest_smoke_report.md`](evaluation/results/latest_smoke_report.md)).
 - `benchmark_v2` v2.1.0 (`shared_corpus`, hash `eab4d6196f431624`, **76 docs / 156 cases / 104 chunks**, split 79 val / 77 test).
-- `benchmark_v3` v3.1.0 (`split_specific` — **25 docs / 76 chunks per split** via `documents_manifest.json`, hash `f937e130eb7932be`, **50 docs / 168 cases / 18 conversation / 8 tenant-isolation**, split 84 val / 84 test; `7` val and `6` test web-only temporal queries excluded from local retrieval).
+- `benchmark_v3` v3.2.0 (`split_specific` — **28 docs / 76 chunks per split** via `documents_manifest.json`, hash `3e54d6f388bdfce3`, **56 docs / 174 cases / 18 conversation / 8 tenant-isolation**, split 87 val / 87 test; `7` val and `6` test web-only temporal queries excluded from local retrieval).
 
 | Dataset & Split | Strategy | Recall@1 | Recall@5 | MRR | nDCG@5 | Abstention F1 | Latency p50/p95/p99 (ms) | p95 std (ms) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `benchmark_v2` val (`n=66` ans, `10` unans) | `hybrid` | 0.8864 | 1.0000 | 0.9659 | 0.9746 | 0.4615 | 11.91 / 15.34 / 17.61 | 1.36 |
-| `benchmark_v2` val (`n=66` ans, `10` unans) | `hybrid_rerank` | 0.9091 | 1.0000 | 0.9773 | 0.9842 | 0.4615 | 13.68 / 19.48 / 23.00 | 1.33 |
-| `benchmark_v2` test (`n=65` ans, `9` unans) | `hybrid` | 0.8846 | 1.0000 | 0.9769 | 0.9805 | 0.5000 | 12.09 / 14.72 / 16.70 | 0.08 |
-| `benchmark_v3` val (`n=50` ans, `13` unans) | `hybrid` | 0.9400 | 1.0000 | 0.9900 | 0.9910 | 0.4706 | 11.00 / 13.52 / 14.24 | 0.49 |
-| `benchmark_v3` val (`n=50` ans, `13` unans) | `hybrid_rerank` | 0.9400 | 1.0000 | 0.9900 | 0.9926 | 0.4706 | 12.64 / 16.96 / 20.36 | 1.02 |
-| `benchmark_v3` test (`n=51` ans, `13` unans) | `hybrid` | 0.8922 | 0.9608 | 0.9412 | 0.9439 | 0.4211 | 10.33 / 12.55 / 13.70 | 0.30 |
+| `benchmark_v2` val (`n=66` ans, `10` unans) | `hybrid` | 0.8864 | 1.0000 | 0.9659 | 0.9746 | 0.4615 | 15.77 / 20.55 / 22.03 | 0.21 |
+| `benchmark_v2` val (`n=66` ans, `10` unans) | `hybrid_rerank` | 0.9091 | 1.0000 | 0.9773 | 0.9842 | 0.4615 | 19.68 / 32.55 / 36.56 | 1.40 |
+| `benchmark_v2` test (`n=65` ans, `9` unans) | `hybrid` | 0.8846 | 1.0000 | 0.9769 | 0.9805 | 0.5000 | 15.98 / 20.16 / 23.53 | 0.75 |
+| `benchmark_v3` val (`n=50` ans, `13` unans) | `hybrid` | 0.9400 | 1.0000 | 0.9900 | 0.9910 | 0.4706 | 14.43 / 18.51 / 20.02 | 0.08 |
+| `benchmark_v3` val (`n=50` ans, `13` unans) | `hybrid_rerank` | 0.9400 | 1.0000 | 0.9900 | 0.9926 | 0.4706 | 19.54 / 36.23 / 51.17 | 3.30 |
+| `benchmark_v3` test (`n=51` ans, `13` unans) | `hybrid` | 0.8922 | 0.9608 | 0.9412 | 0.9439 | 0.4211 | 15.43 / 24.18 / 27.03 | 1.96 |
 
-**Executed subsystem checks (`benchmark_v3`, commit `3b40b6a`):**
+**Executed subsystem checks (`benchmark_v3`, commit `da32fcf`):**
 - **Conversation runner (`deterministic_fake_rewrite_retrieval_only`, `llm_called=False`):** val expected-topic hit `0.8889` (`8/9`, `0` carry-over violations, `0` poison violations); test expected-topic hit `1.0000` (`9/9`, `0` carry-over violations, `0` poison violations).
 - **Tenant isolation runner (`fastapi_api_key_http_and_ui_session_sync`):** val `4/4` (`0` leaks); test `4/4` (`0` leaks).
 - **Visual chart abstention (`VISUAL_CONTENT_NOT_ANALYZED` + 0 chunks):** val `1/1`, test `1/1`.
-- **Binary OCR (Windows local):** `ocr_not_run` (Tesseract absent; `2` pending binary docs per split). Real Tesseract OCR runs in Linux GitHub Actions CI (`release-evidence` artifact).
+- **Binary OCR (Windows local):** `ocr_not_run` (Tesseract absent; `5` pending binary docs per split). Real Tesseract OCR runs in Linux GitHub Actions CI (`release-evidence` artifact).
 - **Web verification fixtures (`mocked_search_and_http_boundary_no_oracle_ids`):** `benchmark_v3` temporal accuracy `1.0000`, conflict F1 `0.8889` (precision `1.0000`, recall `0.8000`), date coverage `0.5556`, authoritative rate `0.4444`.
-- **Temporal routing (`benchmark_v3`, separated from local retrieval):** val accuracy `0.9000` (F1 `0.9474`), test accuracy `1.0000` (F1 `1.0000`).
+- **Temporal routing (`benchmark_v3`, separated from local retrieval):** val accuracy `0.9714` (`TP=9, FP=1, FN=1, TN=59, n=70`), test accuracy `1.0000` (`TP=10, FP=0, FN=0, TN=60, n=70`); legacy `benchmark_v2` reports `not_applicable`.
 - **Generation quality:** `not_run` (no LLM API keys or Ollama instance available).
-- **Blind human claim-entailment calibration:** `not_run` (`0/105` human-labelled rows across `annotator_a_blind.jsonl` / `annotator_b_blind.jsonl`). See [`docs/evaluation.md`](docs/evaluation.md).
+- **Blind human claim-entailment calibration:** `not_run` (`0/105` human-labelled rows; generator manifest escrowed outside repo with SHA-256 commitment in [`evaluation/calibration/commitment.json`](evaluation/calibration/commitment.json)). See [`docs/evaluation.md`](docs/evaluation.md).
 
 ## License
 
