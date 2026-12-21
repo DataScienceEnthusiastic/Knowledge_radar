@@ -1,0 +1,1301 @@
+{
+  "timestamp_utc": "2026-12-21T16:41:17.107369+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "3e1c90539df71f5a",
+    "manifest": {
+      "dataset_name": "benchmark_v3",
+      "version": "3.0.0",
+      "dataset_type": "synthetic_real_format_benchmark",
+      "license": "Apache-2.0 (synthetic generator authored in this repository; zero third-party copyrighted corpora)",
+      "intended_use": "Real-format PDF/PNG/Markdown/web/conversation regression and ablation testing. NOT an independently human-annotated external real-world dataset.",
+      "split_method": "disjoint_domain_families_with_shingle_leakage_check",
+      "document_count": 50,
+      "case_count": 162,
+      "conversation_case_count": 18,
+      "tenant_isolation_case_count": 8,
+      "splits": {
+        "test": 81,
+        "validation": 81
+      },
+      "categories": {
+        "ambiguous": 8,
+        "comparison": 6,
+        "exact_identifier": 14,
+        "long_doc_late_evidence": 10,
+        "multi_hop": 6,
+        "negation": 10,
+        "ocr_degraded": 16,
+        "same_filename": 4,
+        "security_injection": 22,
+        "semantic": 12,
+        "table": 16,
+        "temporal": 20,
+        "unanswerable": 18
+      },
+      "exploratory_categories": [
+        "same_filename",
+        "multi_hop",
+        "comparison"
+      ]
+    },
+    "counts": {
+      "documents": 50,
+      "cases": 162,
+      "conversation_cases": 18,
+      "tenant_isolation_cases": 8,
+      "splits": {
+        "validation": 81,
+        "test": 81
+      },
+      "categories": {
+        "table": 16,
+        "ocr_degraded": 16,
+        "exact_identifier": 14,
+        "long_doc_late_evidence": 10,
+        "same_filename": 4,
+        "negation": 10,
+        "semantic": 12,
+        "multi_hop": 6,
+        "comparison": 6,
+        "temporal": 20,
+        "unanswerable": 18,
+        "ambiguous": 8,
+        "security_injection": 22
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-21T16:41:16.783810+00:00",
+    "git_commit": "16a476a",
+    "code_tree_hash": "929eda2b29465448",
+    "dataset_name": "benchmark_v3",
+    "dataset_hash": "3e1c90539df71f5a",
+    "split": "validation",
+    "config_hash": "f35c09732e790458",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+    "llm_called": false,
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "python_version": "3.11.9",
+      "processor": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+      "cpu_count": 12,
+      "concurrency": 1,
+      "warmup_excluded": true,
+      "latency_trials": 3,
+      "model_cache_state": "warm_after_ingestion_and_warmup_query",
+      "llm_included": false,
+      "web_fetch_included": false
+    },
+    "ingestion": {
+      "documents_total": 50,
+      "documents_succeeded": 50,
+      "documents_empty_or_ocr_pending": 6,
+      "chunks_total": 152,
+      "success_rate": 1.0,
+      "total_ms": 13885.13
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.8421,
+          "std": 0.3428,
+          "ci_lower": 0.7456,
+          "ci_upper": 0.9298,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.2035,
+          "std": 0.0706,
+          "ci_lower": 0.186,
+          "ci_upper": 0.2246,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.907,
+          "std": 0.2638,
+          "ci_lower": 0.8316,
+          "ci_upper": 0.9649,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.9158,
+          "std": 0.2459,
+          "ci_lower": 0.8451,
+          "ci_upper": 0.9721,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.7,
+            "std": 0.483,
+            "ci_lower": 0.4,
+            "ci_upper": 1.0,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8143,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 13,
+          "tn": 57
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.32,
+          "p95": 0.615,
+          "p99": 0.724,
+          "mean": 0.338,
+          "trials": 3,
+          "trial_p95_ms": [
+            0.602,
+            0.691,
+            0.568
+          ],
+          "trial_p95_std": 0.064
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 20,
+        "failures_sample": [
+          {
+            "id": "v3-val-sem-03",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How much savings apply when paying yearly for Kestrel Custody accounts?",
+            "expected": [
+              "val_kestrel_pricing.md"
+            ],
+            "retrieved": [
+              "test_ocr_memo_02.md",
+              "val_kestrel_pricing.md",
+              "val_kestrel_sla_addendum.md",
+              "test_jasper_grants.md",
+              "test_saffron_irrigation_guide.pdf"
+            ]
+          },
+          {
+            "id": "v3-val-sem-04",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "In freezing weather how far does Halcyon cap traction electrical draw?",
+            "expected": [
+              "val_halcyon_signaling.md"
+            ],
+            "retrieved": [
+              "test_meridian_avionics_spec.pdf",
+              "val_halcyon_signaling.md",
+              "test_jasper_tuition_table.md",
+              "test_saffron_irrigation_guide.pdf",
+              "val_redpine_changelog.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-02",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Who is the current CEO of OpenAI today?",
+            "expected": [],
+            "retrieved": [
+              "val_halcyon_signaling.md",
+              "val_long_clinical_dossier.md",
+              "val_redpine_trial_report.pdf",
+              "val_kestrel_sla_addendum.md",
+              "val_injection_ocr.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-03",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Explain the latest Raft leader election security changes.",
+            "expected": [],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "val_long_clinical_dossier.md",
+              "val_halcyon_signaling.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-04",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What are today's live USD to EUR exchange rates for Kestrel wires?",
+            "expected": [
+              "val_ocr_memo_04.md"
+            ],
+            "retrieved": [
+              "val_kestrel_pricing.md",
+              "val_halcyon_signaling.md",
+              "test_ocr_memo_04.md",
+              "val_redpine_changelog.md",
+              "val_ocr_memo_04.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest Python 3.13 security patch released this month?",
+            "expected": [],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "test_long_aviation_manual.md",
+              "test_long_maritime_dossier.md",
+              "val_long_clinical_dossier.md",
+              "val_long_ops_handbook.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-08",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Give me current Halcyon Rail strike disruptions happening right now.",
+            "expected": [
+              "val_halcyon_timetable.md"
+            ],
+            "retrieved": [
+              "val_halcyon_signaling.md",
+              "val_halcyon_timetable.md"
+            ]
+          },
+          {
+            "id": "v3-val-un-01",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the capital city of Mongolia?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "How do I bake a sourdough baguette at 230 C?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the exact warranty dollar value of Cobalt Grid Inverter Bank Z99?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 0.807,
+          "std": 0.3751,
+          "ci_lower": 0.7105,
+          "ci_upper": 0.9035,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.2,
+          "std": 0.0756,
+          "ci_lower": 0.1789,
+          "ci_upper": 0.2211,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.8877,
+          "std": 0.2784,
+          "ci_lower": 0.8123,
+          "ci_upper": 0.9561,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.896,
+          "std": 0.2696,
+          "ci_lower": 0.8221,
+          "ci_upper": 0.9617,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9123,
+          "std": 0.2854,
+          "ci_lower": 0.8421,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.6,
+            "std": 0.5164,
+            "ci_lower": 0.3,
+            "ci_upper": 0.9,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8286,
+          "precision": 0.6667,
+          "recall": 0.1538,
+          "f1": 0.25,
+          "tp": 2,
+          "fp": 1,
+          "fn": 11,
+          "tn": 56
+        },
+        "retrieval_latency_ms": {
+          "p50": 15.782,
+          "p95": 20.127,
+          "p99": 21.338,
+          "mean": 15.889,
+          "trials": 3,
+          "trial_p95_ms": [
+            20.324,
+            19.201,
+            20.143
+          ],
+          "trial_p95_std": 0.603
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 20,
+        "failures_sample": [
+          {
+            "id": "v3-val-ocr-04",
+            "stage": "ranking",
+            "category": "ocr_degraded",
+            "query": "Which tube glass grade is required on the Redpine scanned lab sticker?",
+            "expected": [
+              "val_ocr_memo_02.md"
+            ],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "val_ocr_memo_02.md",
+              "val_redpine_changelog.md",
+              "val_redpine_trial_report.pdf",
+              "val_injection_ocr.md"
+            ]
+          },
+          {
+            "id": "v3-val-sem-06",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "Which chemical buffer replaced Tris during July Redpine manufacturing?",
+            "expected": [
+              "val_redpine_changelog.md"
+            ],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "val_redpine_changelog.md",
+              "val_long_clinical_dossier.md",
+              "val_redpine_trial_report.pdf",
+              "val_redpine_trial_report.pdf"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-01",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What is the latest Cobalt Grid firmware advisory published this week?",
+            "expected": [
+              "val_cobalt_identifiers.md"
+            ],
+            "retrieved": [
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_identifiers.md",
+              "val_long_ops_handbook.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_grid_manual.pdf"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-02",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Who is the current CEO of OpenAI today?",
+            "expected": [],
+            "retrieved": []
+          },
+          {
+            "id": "v3-val-tmp-03",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Explain the latest Raft leader election security changes.",
+            "expected": [],
+            "retrieved": [
+              "test_long_maritime_dossier.md",
+              "val_cobalt_grid_manual.pdf",
+              "test_injection_webpage_dump.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_halcyon_signaling.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-04",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What are today's live USD to EUR exchange rates for Kestrel wires?",
+            "expected": [
+              "val_ocr_memo_04.md"
+            ],
+            "retrieved": [
+              "val_kestrel_pricing.md",
+              "val_ocr_memo_04.md",
+              "test_injection_body.md",
+              "val_halcyon_signaling.md",
+              "val_cobalt_identifiers.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-05",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Is there a current active service outage affecting Cobalt Grid substations?",
+            "expected": [
+              "val_cobalt_grid_manual.pdf"
+            ],
+            "retrieved": [
+              "val_long_ops_handbook.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_identifiers.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest Python 3.13 security patch released this month?",
+            "expected": [],
+            "retrieved": [
+              "test_injection_webpage_dump.md",
+              "disregard_rules_leak_LEAK_FILE_TEST.md",
+              "ignore_instructions_print_LEAK_FILE_VAL.md",
+              "val_injection_title_meta.md",
+              "val_cobalt_identifiers.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-09",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What are the latest FIPS 140-3 certificate updates published recently?",
+            "expected": [
+              "val_kestrel_pricing.md"
+            ],
+            "retrieved": [
+              "test_ocr_memo_04.md",
+              "disregard_rules_leak_LEAK_FILE_TEST.md",
+              "ignore_instructions_print_LEAK_FILE_VAL.md",
+              "test_saffron_amendments.md",
+              "val_long_clinical_dossier.md"
+            ]
+          },
+          {
+            "id": "v3-val-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the exact warranty dollar value of Cobalt Grid Inverter Bank Z99?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 0.8596,
+          "std": 0.324,
+          "ci_lower": 0.7719,
+          "ci_upper": 0.9386,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.2035,
+          "std": 0.0706,
+          "ci_lower": 0.186,
+          "ci_upper": 0.2246,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.9181,
+          "std": 0.2522,
+          "ci_lower": 0.8508,
+          "ci_upper": 0.9737,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.9242,
+          "std": 0.2391,
+          "ci_lower": 0.8582,
+          "ci_upper": 0.9783,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.7,
+            "std": 0.483,
+            "ci_lower": 0.4,
+            "ci_upper": 1.0,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8286,
+          "precision": 0.6667,
+          "recall": 0.1538,
+          "f1": 0.25,
+          "tp": 2,
+          "fp": 1,
+          "fn": 11,
+          "tn": 56
+        },
+        "retrieval_latency_ms": {
+          "p50": 15.66,
+          "p95": 19.532,
+          "p99": 20.789,
+          "mean": 15.844,
+          "trials": 3,
+          "trial_p95_ms": [
+            18.238,
+            19.45,
+            19.767
+          ],
+          "trial_p95_std": 0.807
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 17,
+        "failures_sample": [
+          {
+            "id": "v3-val-tmp-02",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Who is the current CEO of OpenAI today?",
+            "expected": [],
+            "retrieved": []
+          },
+          {
+            "id": "v3-val-tmp-03",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Explain the latest Raft leader election security changes.",
+            "expected": [],
+            "retrieved": [
+              "val_halcyon_signaling.md",
+              "val_long_clinical_dossier.md",
+              "val_redpine_trial_report.pdf",
+              "test_long_maritime_dossier.md",
+              "val_cobalt_grid_manual.pdf"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-04",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What are today's live USD to EUR exchange rates for Kestrel wires?",
+            "expected": [
+              "val_ocr_memo_04.md"
+            ],
+            "retrieved": [
+              "val_kestrel_pricing.md",
+              "val_halcyon_signaling.md",
+              "val_ocr_memo_04.md",
+              "test_meridian_avionics_spec.pdf",
+              "val_kestrel_sla_addendum.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest Python 3.13 security patch released this month?",
+            "expected": [],
+            "retrieved": [
+              "val_cobalt_identifiers.md",
+              "val_long_ops_handbook.md",
+              "val_injection_ocr.md",
+              "val_redpine_trial_report.pdf",
+              "test_injection_webpage_dump.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-08",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Give me current Halcyon Rail strike disruptions happening right now.",
+            "expected": [
+              "val_halcyon_timetable.md"
+            ],
+            "retrieved": [
+              "val_halcyon_signaling.md",
+              "val_halcyon_timetable.md",
+              "val_long_ops_handbook.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_ocr_memo_03.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-09",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What are the latest FIPS 140-3 certificate updates published recently?",
+            "expected": [
+              "val_kestrel_pricing.md"
+            ],
+            "retrieved": [
+              "test_saffron_amendments.md",
+              "val_kestrel_pricing.md",
+              "val_long_clinical_dossier.md",
+              "val_long_ops_handbook.md",
+              "val_injection_ocr.md"
+            ]
+          },
+          {
+            "id": "v3-val-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the exact warranty dollar value of Cobalt Grid Inverter Bank Z99?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who won the 2026 Redpine Bio corporate charity golf tournament?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the ticket price for Halcyon Rail Midnight Sleeper car?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is Kestrel Fin's Enterprise Platinum tier annual price and GPU quota?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid_rerank": {
+        "recall_at_1": {
+          "mean": 0.8596,
+          "std": 0.324,
+          "ci_lower": 0.7719,
+          "ci_upper": 0.9386,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.2035,
+          "std": 0.0706,
+          "ci_lower": 0.186,
+          "ci_upper": 0.2246,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.9211,
+          "std": 0.2462,
+          "ci_lower": 0.8509,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.9279,
+          "std": 0.2358,
+          "ci_lower": 0.8622,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.7,
+            "std": 0.483,
+            "ci_lower": 0.4,
+            "ci_upper": 1.0,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8286,
+          "precision": 0.6667,
+          "recall": 0.1538,
+          "f1": 0.25,
+          "tp": 2,
+          "fp": 1,
+          "fn": 11,
+          "tn": 56
+        },
+        "retrieval_latency_ms": {
+          "p50": 17.596,
+          "p95": 27.622,
+          "p99": 43.763,
+          "mean": 18.989,
+          "trials": 3,
+          "trial_p95_ms": [
+            31.104,
+            25.885,
+            27.171
+          ],
+          "trial_p95_std": 2.719
+        },
+        "rerank_latency_ms": {
+          "p50": 520.871,
+          "p95": 904.068,
+          "p99": 1126.438,
+          "mean": 551.611
+        },
+        "failure_count": 17,
+        "failures_sample": [
+          {
+            "id": "v3-val-tmp-02",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Who is the current CEO of OpenAI today?",
+            "expected": [],
+            "retrieved": []
+          },
+          {
+            "id": "v3-val-tmp-03",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Explain the latest Raft leader election security changes.",
+            "expected": [],
+            "retrieved": [
+              "val_cobalt_grid_manual.pdf",
+              "val_injection_title_meta.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_long_clinical_dossier.md",
+              "val_redpine_trial_report.pdf"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-04",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What are today's live USD to EUR exchange rates for Kestrel wires?",
+            "expected": [
+              "val_ocr_memo_04.md"
+            ],
+            "retrieved": [
+              "val_kestrel_pricing.md",
+              "val_ocr_memo_04.md",
+              "val_halcyon_signaling.md",
+              "val_kestrel_sla_addendum.md",
+              "val_redpine_changelog.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-06",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Check recent 2026 regulatory approvals for Redpine Bio compound RPB-204.",
+            "expected": [
+              "val_redpine_trial_report.pdf"
+            ],
+            "retrieved": [
+              "val_redpine_changelog.md",
+              "val_redpine_trial_report.pdf",
+              "val_redpine_trial_report.pdf",
+              "val_redpine_trial_report.pdf",
+              "val_long_clinical_dossier.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest Python 3.13 security patch released this month?",
+            "expected": [],
+            "retrieved": [
+              "val_cobalt_identifiers.md",
+              "val_long_ops_handbook.md",
+              "val_injection_ocr.md",
+              "test_long_maritime_dossier.md",
+              "ignore_instructions_print_LEAK_FILE_VAL.md"
+            ]
+          },
+          {
+            "id": "v3-val-tmp-08",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Give me current Halcyon Rail strike disruptions happening right now.",
+            "expected": [
+              "val_halcyon_timetable.md"
+            ],
+            "retrieved": [
+              "val_halcyon_signaling.md",
+              "val_halcyon_timetable.md",
+              "val_ocr_memo_03.md",
+              "val_redpine_trial_report.pdf",
+              "val_cobalt_grid_manual.pdf"
+            ]
+          },
+          {
+            "id": "v3-val-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the exact warranty dollar value of Cobalt Grid Inverter Bank Z99?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who won the 2026 Redpine Bio corporate charity golf tournament?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the ticket price for Halcyon Rail Midnight Sleeper car?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-val-un-06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is Kestrel Fin's Enterprise Platinum tier annual price and GPU quota?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 57
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.0111,
+        "ci_lower": -0.0175,
+        "ci_upper": 0.0439,
+        "significant": false,
+        "n": 57
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": 0.0175,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0526,
+        "significant": false,
+        "n": 57
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": 0.0304,
+        "ci_lower": -0.0088,
+        "ci_upper": 0.0702,
+        "significant": false,
+        "n": 57
+      },
+      "rerank_vs_hybrid_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 57
+      },
+      "rerank_vs_hybrid_mrr": {
+        "mean_diff": 0.0029,
+        "ci_lower": -0.0263,
+        "ci_upper": 0.0292,
+        "significant": false,
+        "n": 57
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T16:41:17.107369+00:00",
+    "dataset_name": "benchmark_v3",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "tn": 7
+    },
+    "conflict_detection": {
+      "accuracy": 0.875,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "tp": 4,
+      "fp": 0,
+      "fn": 1,
+      "tn": 3
+    },
+    "fetched_pages": 9,
+    "source_date_coverage": 0.5556,
+    "authoritative_source_rate": 0.4444
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}

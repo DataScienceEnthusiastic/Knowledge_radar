@@ -1,0 +1,941 @@
+{
+  "timestamp_utc": "2026-12-21T16:38:50.610770+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "eab4d6196f431624",
+    "manifest": {
+      "dataset_name": "benchmark_v2",
+      "version": "2.1.0",
+      "dataset_type": "synthetic_engineering_benchmark",
+      "intended_use": "Ablation, regression, and leakage-free pipeline comparison; NOT independently curated real-world data.",
+      "split_method": "connected_component_source_family_split",
+      "document_count": 76,
+      "case_count": 156,
+      "splits": {
+        "test": 77,
+        "validation": 79
+      },
+      "categories": {
+        "ambiguous": 6,
+        "comparison": 15,
+        "entity-specific": 15,
+        "exact_identifier": 3,
+        "factual": 20,
+        "keyword-heavy": 20,
+        "long_doc_late_evidence": 2,
+        "multi-hop": 15,
+        "ocr_degraded": 3,
+        "security_injection": 6,
+        "semantic": 20,
+        "table": 3,
+        "temporal": 15,
+        "unanswerable": 13
+      }
+    },
+    "counts": {
+      "documents": 76,
+      "cases": 156,
+      "conversation_cases": 0,
+      "tenant_isolation_cases": 0,
+      "splits": {
+        "test": 77,
+        "validation": 79
+      },
+      "categories": {
+        "keyword-heavy": 20,
+        "entity-specific": 15,
+        "factual": 20,
+        "semantic": 20,
+        "multi-hop": 15,
+        "comparison": 15,
+        "temporal": 15,
+        "table": 3,
+        "ocr_degraded": 3,
+        "security_injection": 6,
+        "ambiguous": 6,
+        "unanswerable": 13,
+        "exact_identifier": 3,
+        "long_doc_late_evidence": 2
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-21T16:38:50.300133+00:00",
+    "git_commit": "16a476a",
+    "code_tree_hash": "929eda2b29465448",
+    "dataset_name": "benchmark_v2",
+    "dataset_hash": "eab4d6196f431624",
+    "split": "test",
+    "config_hash": "f35c09732e790458",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": null,
+    "llm_called": false,
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "python_version": "3.11.9",
+      "processor": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+      "cpu_count": 12,
+      "concurrency": 1,
+      "warmup_excluded": true,
+      "latency_trials": 3,
+      "model_cache_state": "warm_after_ingestion_and_warmup_query",
+      "llm_included": false,
+      "web_fetch_included": false
+    },
+    "ingestion": {
+      "documents_total": 76,
+      "documents_succeeded": 76,
+      "documents_empty_or_ocr_pending": 0,
+      "chunks_total": 104,
+      "success_rate": 1.0,
+      "total_ms": 7631.3
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.8846,
+          "std": 0.2617,
+          "ci_lower": 0.8154,
+          "ci_upper": 0.9385,
+          "n": 65
+        },
+        "recall_at_3": {
+          "mean": 0.9923,
+          "std": 0.062,
+          "ci_lower": 0.9769,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "precision_at_5": {
+          "mean": 0.2277,
+          "std": 0.0696,
+          "ci_lower": 0.2123,
+          "ci_upper": 0.2462,
+          "n": 65
+        },
+        "mrr": {
+          "mean": 0.9769,
+          "std": 0.1057,
+          "ci_lower": 0.9462,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "ndcg_at_5": {
+          "mean": 0.9794,
+          "std": 0.08,
+          "ci_lower": 0.958,
+          "ci_upper": 0.9954,
+          "n": 65
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "entity-specific": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 12
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 4
+          }
+        },
+        "abstention": {
+          "accuracy": 0.9189,
+          "precision": 1.0,
+          "recall": 0.3333,
+          "f1": 0.5,
+          "tp": 3,
+          "fp": 0,
+          "fn": 6,
+          "tn": 65
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.384,
+          "p95": 0.695,
+          "p99": 0.926,
+          "mean": 0.396,
+          "trials": 3,
+          "trial_p95_ms": [
+            0.652,
+            0.698,
+            0.679
+          ],
+          "trial_p95_std": 0.023
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 9,
+        "failures_sample": [
+          {
+            "id": "q047",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What approach does PostgreSQL take to prevent obsolete rows from consuming unnecessary disk storage over time?",
+            "expected": [
+              "postgresql_mvcc_vacuum.md"
+            ],
+            "retrieved": [
+              "timescaledb_hypertables.md",
+              "postgresql_mvcc_vacuum.md",
+              "clickhouse_columnar_storage.md",
+              "prometheus_tsdb_gorilla_compression.md",
+              "tls_handshake_crypto_flow.md"
+            ]
+          },
+          {
+            "id": "q050",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How does a columnar database avoid reading unrelated records when executing analytical aggregation queries?",
+            "expected": [
+              "clickhouse_columnar_storage.md"
+            ],
+            "retrieved": [
+              "doc_aurora_database_storage.md",
+              "clickhouse_columnar_storage.md",
+              "sqlite_wal_btree_internals.md",
+              "timescaledb_hypertables.md",
+              "graphql_dataloader_batching.md"
+            ]
+          },
+          {
+            "id": "q054",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "Why does vector quantization significantly reduce RAM requirements in massive nearest-neighbor retrieval systems?",
+            "expected": [
+              "doc_vector_database_hnsw_ivf.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "doc_vector_database_hnsw_ivf.md",
+              "doc_kr_architecture.md",
+              "doc_kr_release_notes_2024.md",
+              "diag_val_long_late_evidence.md"
+            ]
+          },
+          {
+            "id": "v2_test_unans_03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What was TechCorp's dividend payout ratio per share in FY 2022?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the maximum number of shard replicas supported by Aurora Serverless v1?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which engineer signed off on the Raft consensus RFC-409 patch in Oslo?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What minimum octane rating is required for Formula E electric motorsports?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "Which database is recommended?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_amb_03",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "What is the timeout limit?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 0.8692,
+          "std": 0.2834,
+          "ci_lower": 0.7998,
+          "ci_upper": 0.9308,
+          "n": 65
+        },
+        "recall_at_3": {
+          "mean": 0.9538,
+          "std": 0.2115,
+          "ci_lower": 0.8923,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "precision_at_5": {
+          "mean": 0.2277,
+          "std": 0.0696,
+          "ci_lower": 0.2123,
+          "ci_upper": 0.2462,
+          "n": 65
+        },
+        "mrr": {
+          "mean": 0.9536,
+          "std": 0.1832,
+          "ci_lower": 0.9059,
+          "ci_upper": 0.9897,
+          "n": 65
+        },
+        "ndcg_at_5": {
+          "mean": 0.961,
+          "std": 0.1396,
+          "ci_lower": 0.925,
+          "ci_upper": 0.9893,
+          "n": 65
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "entity-specific": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 12
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 4
+          }
+        },
+        "abstention": {
+          "accuracy": 0.9054,
+          "precision": 1.0,
+          "recall": 0.2222,
+          "f1": 0.3636,
+          "tp": 2,
+          "fp": 0,
+          "fn": 7,
+          "tn": 65
+        },
+        "retrieval_latency_ms": {
+          "p50": 16.877,
+          "p95": 21.446,
+          "p99": 22.261,
+          "mean": 16.976,
+          "trials": 3,
+          "trial_p95_ms": [
+            21.756,
+            20.111,
+            20.611
+          ],
+          "trial_p95_std": 0.843
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 11,
+        "failures_sample": [
+          {
+            "id": "q058",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How does a distributed key-value store maintain full history of modifications to permit retroactive point-in-time watches?",
+            "expected": [
+              "etcd_bbolt_raft_storage.md"
+            ],
+            "retrieved": [
+              "spanner_true_time_concurrency.md",
+              "ceph_crush_map_placement.md",
+              "diag_test_inj_webpage.md",
+              "diag_val_long_late_evidence.md",
+              "etcd_bbolt_raft_storage.md"
+            ]
+          },
+          {
+            "id": "q050",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How does a columnar database avoid reading unrelated records when executing analytical aggregation queries?",
+            "expected": [
+              "clickhouse_columnar_storage.md"
+            ],
+            "retrieved": [
+              "sqlite_wal_btree_internals.md",
+              "clickhouse_vectorized_execution.md",
+              "timescaledb_hypertables.md",
+              "dynamodb_partitioning_gsi.md",
+              "clickhouse_columnar_storage.md"
+            ]
+          },
+          {
+            "id": "q054",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "Why does vector quantization significantly reduce RAM requirements in massive nearest-neighbor retrieval systems?",
+            "expected": [
+              "doc_vector_database_hnsw_ivf.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "clickhouse_vectorized_execution.md",
+              "doc_vector_database_hnsw_ivf.md",
+              "doc_kr_architecture.md",
+              "doc_kr_release_notes_2024.md"
+            ]
+          },
+          {
+            "id": "q013",
+            "stage": "ranking",
+            "category": "factual",
+            "query": "How many hash slots are used in Redis Cluster for data partitioning?",
+            "expected": [
+              "redis_sentinel_cluster_failover.md"
+            ],
+            "retrieved": [
+              "snowflake_virtual_warehouse.md",
+              "ceph_crush_map_placement.md",
+              "doc_aurora_database_storage.md",
+              "redis_sentinel_cluster_failover.md",
+              "dynamodb_partitioning_gsi.md"
+            ]
+          },
+          {
+            "id": "v2_test_unans_03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What was TechCorp's dividend payout ratio per share in FY 2022?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the maximum number of shard replicas supported by Aurora Serverless v1?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which engineer signed off on the Raft consensus RFC-409 patch in Oslo?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What minimum octane rating is required for Formula E electric motorsports?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "Which database is recommended?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_amb_02",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "Does it scale well?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 0.8846,
+          "std": 0.2617,
+          "ci_lower": 0.8154,
+          "ci_upper": 0.9385,
+          "n": 65
+        },
+        "recall_at_3": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "precision_at_5": {
+          "mean": 0.2277,
+          "std": 0.0696,
+          "ci_lower": 0.2123,
+          "ci_upper": 0.2462,
+          "n": 65
+        },
+        "mrr": {
+          "mean": 0.9769,
+          "std": 0.1057,
+          "ci_lower": 0.9462,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "ndcg_at_5": {
+          "mean": 0.9805,
+          "std": 0.0787,
+          "ci_lower": 0.959,
+          "ci_upper": 0.9975,
+          "n": 65
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 65
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "entity-specific": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 12
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 4
+          }
+        },
+        "abstention": {
+          "accuracy": 0.9189,
+          "precision": 1.0,
+          "recall": 0.3333,
+          "f1": 0.5,
+          "tp": 3,
+          "fp": 0,
+          "fn": 6,
+          "tn": 65
+        },
+        "retrieval_latency_ms": {
+          "p50": 17.37,
+          "p95": 21.64,
+          "p99": 23.533,
+          "mean": 17.372,
+          "trials": 3,
+          "trial_p95_ms": [
+            21.873,
+            21.334,
+            20.442
+          ],
+          "trial_p95_std": 0.723
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 9,
+        "failures_sample": [
+          {
+            "id": "q047",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What approach does PostgreSQL take to prevent obsolete rows from consuming unnecessary disk storage over time?",
+            "expected": [
+              "postgresql_mvcc_vacuum.md"
+            ],
+            "retrieved": [
+              "timescaledb_hypertables.md",
+              "postgresql_mvcc_vacuum.md",
+              "clickhouse_columnar_storage.md",
+              "doc_aurora_database_storage.md",
+              "prometheus_tsdb_gorilla_compression.md"
+            ]
+          },
+          {
+            "id": "q050",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How does a columnar database avoid reading unrelated records when executing analytical aggregation queries?",
+            "expected": [
+              "clickhouse_columnar_storage.md"
+            ],
+            "retrieved": [
+              "sqlite_wal_btree_internals.md",
+              "clickhouse_columnar_storage.md",
+              "timescaledb_hypertables.md",
+              "graphql_dataloader_batching.md",
+              "snowflake_virtual_warehouse.md"
+            ]
+          },
+          {
+            "id": "q054",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "Why does vector quantization significantly reduce RAM requirements in massive nearest-neighbor retrieval systems?",
+            "expected": [
+              "doc_vector_database_hnsw_ivf.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "doc_vector_database_hnsw_ivf.md",
+              "doc_kr_architecture.md",
+              "clickhouse_vectorized_execution.md",
+              "doc_kr_release_notes_2024.md"
+            ]
+          },
+          {
+            "id": "v2_test_unans_03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What was TechCorp's dividend payout ratio per share in FY 2022?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the maximum number of shard replicas supported by Aurora Serverless v1?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which engineer signed off on the Raft consensus RFC-409 patch in Oslo?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_unans_06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What minimum octane rating is required for Formula E electric motorsports?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "Which database is recommended?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_test_amb_03",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "What is the timeout limit?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 65
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 65
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 65
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": 0.0233,
+        "ci_lower": -0.0103,
+        "ci_upper": 0.0621,
+        "significant": false,
+        "n": 65
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T16:38:50.609770+00:00",
+    "dataset_name": "benchmark_v2",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "tn": 7
+    },
+    "conflict_detection": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3
+    },
+    "fetched_pages": 11,
+    "source_date_coverage": 0.9091,
+    "authoritative_source_rate": 0.3636
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}

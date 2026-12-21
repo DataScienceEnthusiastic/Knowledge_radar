@@ -1,0 +1,1271 @@
+{
+  "timestamp_utc": "2026-12-21T16:38:29.710663+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "eab4d6196f431624",
+    "manifest": {
+      "dataset_name": "benchmark_v2",
+      "version": "2.1.0",
+      "dataset_type": "synthetic_engineering_benchmark",
+      "intended_use": "Ablation, regression, and leakage-free pipeline comparison; NOT independently curated real-world data.",
+      "split_method": "connected_component_source_family_split",
+      "document_count": 76,
+      "case_count": 156,
+      "splits": {
+        "test": 77,
+        "validation": 79
+      },
+      "categories": {
+        "ambiguous": 6,
+        "comparison": 15,
+        "entity-specific": 15,
+        "exact_identifier": 3,
+        "factual": 20,
+        "keyword-heavy": 20,
+        "long_doc_late_evidence": 2,
+        "multi-hop": 15,
+        "ocr_degraded": 3,
+        "security_injection": 6,
+        "semantic": 20,
+        "table": 3,
+        "temporal": 15,
+        "unanswerable": 13
+      }
+    },
+    "counts": {
+      "documents": 76,
+      "cases": 156,
+      "conversation_cases": 0,
+      "tenant_isolation_cases": 0,
+      "splits": {
+        "test": 77,
+        "validation": 79
+      },
+      "categories": {
+        "keyword-heavy": 20,
+        "entity-specific": 15,
+        "factual": 20,
+        "semantic": 20,
+        "multi-hop": 15,
+        "comparison": 15,
+        "temporal": 15,
+        "table": 3,
+        "ocr_degraded": 3,
+        "security_injection": 6,
+        "ambiguous": 6,
+        "unanswerable": 13,
+        "exact_identifier": 3,
+        "long_doc_late_evidence": 2
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-21T16:38:29.397795+00:00",
+    "git_commit": "16a476a",
+    "code_tree_hash": "929eda2b29465448",
+    "dataset_name": "benchmark_v2",
+    "dataset_hash": "eab4d6196f431624",
+    "split": "validation",
+    "config_hash": "f35c09732e790458",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+    "llm_called": false,
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "python_version": "3.11.9",
+      "processor": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+      "cpu_count": 12,
+      "concurrency": 1,
+      "warmup_excluded": true,
+      "latency_trials": 3,
+      "model_cache_state": "warm_after_ingestion_and_warmup_query",
+      "llm_included": false,
+      "web_fetch_included": false
+    },
+    "ingestion": {
+      "documents_total": 76,
+      "documents_succeeded": 76,
+      "documents_empty_or_ocr_pending": 0,
+      "chunks_total": 104,
+      "success_rate": 1.0,
+      "total_ms": 8707.86
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.8864,
+          "std": 0.2745,
+          "ci_lower": 0.818,
+          "ci_upper": 0.9545,
+          "n": 66
+        },
+        "recall_at_3": {
+          "mean": 0.9697,
+          "std": 0.1727,
+          "ci_lower": 0.9242,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_5": {
+          "mean": 0.9848,
+          "std": 0.1231,
+          "ci_lower": 0.9545,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_10": {
+          "mean": 0.9848,
+          "std": 0.1231,
+          "ci_lower": 0.9545,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "precision_at_5": {
+          "mean": 0.2182,
+          "std": 0.0677,
+          "ci_lower": 0.203,
+          "ci_upper": 0.2364,
+          "n": 66
+        },
+        "mrr": {
+          "mean": 0.9583,
+          "std": 0.1731,
+          "ci_lower": 0.9129,
+          "ci_upper": 0.9924,
+          "n": 66
+        },
+        "ndcg_at_5": {
+          "mean": 0.9638,
+          "std": 0.1527,
+          "ci_lower": 0.9233,
+          "ci_upper": 0.9944,
+          "n": 66
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9848,
+          "std": 0.1231,
+          "ci_lower": 0.9545,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "entity-specific": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 0.8889,
+            "std": 0.3333,
+            "ci_lower": 0.6667,
+            "ci_upper": 1.0,
+            "n": 9
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8947,
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.3333,
+          "tp": 2,
+          "fp": 0,
+          "fn": 8,
+          "tn": 66
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.395,
+          "p95": 0.686,
+          "p99": 0.877,
+          "mean": 0.415,
+          "trials": 3,
+          "trial_p95_ms": [
+            0.694,
+            0.641,
+            0.677
+          ],
+          "trial_p95_std": 0.027
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 12,
+        "failures_sample": [
+          {
+            "id": "q080",
+            "stage": "ranking",
+            "category": "entity-specific",
+            "query": "What is WGMMA in the context of Hopper GPU matrix multiplications?",
+            "expected": [
+              "doc_transformer_flash_attention.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "doc_transformer_flash_attention.md",
+              "doc_nvlink4_interconnect_specs.md",
+              "doc_kr_architecture.md",
+              "doc_financial_q4_2024_report.md"
+            ]
+          },
+          {
+            "id": "q059",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What technique allows GraphQL APIs to prevent repeated repetitive round-trips when fetching nested relational lists?",
+            "expected": [
+              "graphql_dataloader_batching.md"
+            ],
+            "retrieved": [
+              "graphql_schema_federation.md",
+              "tls_handshake_crypto_flow.md",
+              "diag_val_long_late_evidence.md",
+              "graphql_dataloader_batching.md",
+              "webrtc_ice_stun_turn.md"
+            ]
+          },
+          {
+            "id": "q057",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How is high-frequency time series data efficiently compressed to minimize monitoring storage costs in TSDBs?",
+            "expected": [
+              "prometheus_tsdb_gorilla_compression.md"
+            ],
+            "retrieved": [
+              "timescaledb_hypertables.md",
+              "prometheus_tsdb_gorilla_compression.md",
+              "clickhouse_columnar_storage.md",
+              "doc_distributed_paxos_comparison.md",
+              "redis_sentinel_cluster_failover.md"
+            ]
+          },
+          {
+            "id": "q053",
+            "stage": "retrieval_miss",
+            "category": "semantic",
+            "query": "What enables global relational databases to guarantee serializable order across multiple geographic regions simultaneously?",
+            "expected": [
+              "spanner_true_time_concurrency.md"
+            ],
+            "retrieved": [
+              "snowflake_virtual_warehouse.md",
+              "dynamodb_partitioning_gsi.md",
+              "diag_val_table_slas.md",
+              "graphql_schema_federation.md",
+              "doc_distributed_paxos_comparison.md"
+            ]
+          },
+          {
+            "id": "v2_val_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "How fast is the system?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the boiling point of liquid helium at 2 atmospheres on Mars?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What was Project Helios's total fabrication cost in euros?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who authored the internal NVLink Generation 5 optical transceiver spec?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the default Slack webhook timeout inside Knowledge Radar Enterprise?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which Nobel Prize committee reviewed FlashAttention-3 in Stockholm?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 0.8561,
+          "std": 0.3134,
+          "ci_lower": 0.7727,
+          "ci_upper": 0.9242,
+          "n": 66
+        },
+        "recall_at_3": {
+          "mean": 0.9697,
+          "std": 0.1727,
+          "ci_lower": 0.9242,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_5": {
+          "mean": 0.9697,
+          "std": 0.1727,
+          "ci_lower": 0.9242,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_10": {
+          "mean": 0.9848,
+          "std": 0.1231,
+          "ci_lower": 0.9545,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "precision_at_5": {
+          "mean": 0.2152,
+          "std": 0.0728,
+          "ci_lower": 0.197,
+          "ci_upper": 0.2333,
+          "n": 66
+        },
+        "mrr": {
+          "mean": 0.9416,
+          "std": 0.1965,
+          "ci_lower": 0.8885,
+          "ci_upper": 0.9848,
+          "n": 66
+        },
+        "ndcg_at_5": {
+          "mean": 0.9461,
+          "std": 0.1905,
+          "ci_lower": 0.8951,
+          "ci_upper": 0.9832,
+          "n": 66
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9697,
+          "std": 0.1727,
+          "ci_lower": 0.9242,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "entity-specific": {
+            "mean": 0.875,
+            "std": 0.3536,
+            "ci_lower": 0.625,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 0.8889,
+            "std": 0.3333,
+            "ci_lower": 0.6667,
+            "ci_upper": 1.0,
+            "n": 9
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          }
+        },
+        "abstention": {
+          "accuracy": 0.9079,
+          "precision": 1.0,
+          "recall": 0.3,
+          "f1": 0.4615,
+          "tp": 3,
+          "fp": 0,
+          "fn": 7,
+          "tn": 66
+        },
+        "retrieval_latency_ms": {
+          "p50": 16.977,
+          "p95": 22.453,
+          "p99": 25.31,
+          "mean": 17.257,
+          "trials": 3,
+          "trial_p95_ms": [
+            21.323,
+            23.613,
+            21.131
+          ],
+          "trial_p95_std": 1.381
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 13,
+        "failures_sample": [
+          {
+            "id": "q021",
+            "stage": "ranking",
+            "category": "keyword-heavy",
+            "query": "DRAG Derivative Removal by Adiabatic Gate pulse shaping fidelity",
+            "expected": [
+              "doc_quantum_qubit_coherence.md"
+            ],
+            "retrieved": [
+              "doc_transformer_flash_attention.md",
+              "doc_quantum_qubit_coherence.md",
+              "doc_autonomous_vehicle_sensor_fusion.md",
+              "linux_io_uring_interface.md",
+              "linux_kernel_ebpf.md"
+            ]
+          },
+          {
+            "id": "q076",
+            "stage": "retrieval_miss",
+            "category": "entity-specific",
+            "query": "What is the role of DRAG in Project Helios?",
+            "expected": [
+              "doc_quantum_qubit_coherence.md"
+            ],
+            "retrieved": [
+              "envoy_proxy_service_mesh.md",
+              "scylla_seastar_async_engine.md",
+              "doc_transformer_flash_attention.md",
+              "celery_rabbitmq_async_tasks.md",
+              "linux_cfs_scheduler.md"
+            ]
+          },
+          {
+            "id": "q041",
+            "stage": "retrieval_miss",
+            "category": "semantic",
+            "query": "How does the platform ensure quick verification against live internet facts when documents may be outdated?",
+            "expected": [
+              "doc_kr_architecture.md"
+            ],
+            "retrieved": [
+              "diag_test_inj_webpage.md",
+              "diag_val_long_late_evidence.md",
+              "diag_test_long_late_evidence.md",
+              "jwt_oauth2_token_security.md",
+              "spanner_true_time_concurrency.md"
+            ]
+          },
+          {
+            "id": "q096",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What is the current token inclusion limit in the 2025 Pro Developer Plan?",
+            "expected": [
+              "doc_kr_pricing_policy_2025.md"
+            ],
+            "retrieved": [
+              "doc_kr_pricing_policy_2023.md",
+              "doc_kr_pricing_policy_2025.md",
+              "diag_test_table_quotas.md",
+              "diag_test_inj_webpage.md",
+              "doc_financial_q4_2024_report.md"
+            ]
+          },
+          {
+            "id": "q102",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What was the exact release date of Knowledge Radar version 2.4.0 in 2024?",
+            "expected": [
+              "doc_kr_release_notes_2024.md"
+            ],
+            "retrieved": [
+              "doc_kr_architecture.md",
+              "doc_kr_release_notes_2024.md",
+              "doc_kr_pricing_policy_2025.md",
+              "doc_kr_pricing_policy_2023.md",
+              "doc_autonomous_vehicle_sensor_fusion.md"
+            ]
+          },
+          {
+            "id": "q053",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What enables global relational databases to guarantee serializable order across multiple geographic regions simultaneously?",
+            "expected": [
+              "spanner_true_time_concurrency.md"
+            ],
+            "retrieved": [
+              "dynamodb_partitioning_gsi.md",
+              "spanner_true_time_concurrency.md",
+              "neo4j_property_graph_engine.md",
+              "snowflake_virtual_warehouse.md",
+              "timescaledb_hypertables.md"
+            ]
+          },
+          {
+            "id": "v2_val_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "How fast is the system?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the boiling point of liquid helium at 2 atmospheres on Mars?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who authored the internal NVLink Generation 5 optical transceiver spec?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the default Slack webhook timeout inside Knowledge Radar Enterprise?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 0.8864,
+          "std": 0.2745,
+          "ci_lower": 0.8182,
+          "ci_upper": 0.947,
+          "n": 66
+        },
+        "recall_at_3": {
+          "mean": 0.9848,
+          "std": 0.1231,
+          "ci_lower": 0.9545,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "precision_at_5": {
+          "mean": 0.2212,
+          "std": 0.0621,
+          "ci_lower": 0.2091,
+          "ci_upper": 0.2364,
+          "n": 66
+        },
+        "mrr": {
+          "mean": 0.9659,
+          "std": 0.1379,
+          "ci_lower": 0.928,
+          "ci_upper": 0.9924,
+          "n": 66
+        },
+        "ndcg_at_5": {
+          "mean": 0.9746,
+          "std": 0.103,
+          "ci_lower": 0.9466,
+          "ci_upper": 0.9944,
+          "n": 66
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "entity-specific": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 9
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          }
+        },
+        "abstention": {
+          "accuracy": 0.9079,
+          "precision": 1.0,
+          "recall": 0.3,
+          "f1": 0.4615,
+          "tp": 3,
+          "fp": 0,
+          "fn": 7,
+          "tn": 66
+        },
+        "retrieval_latency_ms": {
+          "p50": 16.886,
+          "p95": 22.317,
+          "p99": 23.508,
+          "mean": 17.262,
+          "trials": 3,
+          "trial_p95_ms": [
+            22.781,
+            22.099,
+            21.65
+          ],
+          "trial_p95_std": 0.569
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 11,
+        "failures_sample": [
+          {
+            "id": "q076",
+            "stage": "ranking",
+            "category": "entity-specific",
+            "query": "What is the role of DRAG in Project Helios?",
+            "expected": [
+              "doc_quantum_qubit_coherence.md"
+            ],
+            "retrieved": [
+              "envoy_proxy_service_mesh.md",
+              "doc_quantum_qubit_coherence.md",
+              "scylla_seastar_async_engine.md",
+              "doc_transformer_flash_attention.md"
+            ]
+          },
+          {
+            "id": "q080",
+            "stage": "ranking",
+            "category": "entity-specific",
+            "query": "What is WGMMA in the context of Hopper GPU matrix multiplications?",
+            "expected": [
+              "doc_transformer_flash_attention.md"
+            ],
+            "retrieved": [
+              "faiss_gpu_vector_similarity.md",
+              "doc_transformer_flash_attention.md",
+              "doc_nvlink4_interconnect_specs.md",
+              "doc_kr_architecture.md",
+              "doc_distributed_raft_consensus.md"
+            ]
+          },
+          {
+            "id": "q057",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How is high-frequency time series data efficiently compressed to minimize monitoring storage costs in TSDBs?",
+            "expected": [
+              "prometheus_tsdb_gorilla_compression.md"
+            ],
+            "retrieved": [
+              "timescaledb_hypertables.md",
+              "prometheus_tsdb_gorilla_compression.md",
+              "clickhouse_columnar_storage.md",
+              "elasticsearch_bm25_similarity.md",
+              "kafka_partition_replication.md"
+            ]
+          },
+          {
+            "id": "q053",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What enables global relational databases to guarantee serializable order across multiple geographic regions simultaneously?",
+            "expected": [
+              "spanner_true_time_concurrency.md"
+            ],
+            "retrieved": [
+              "dynamodb_partitioning_gsi.md",
+              "snowflake_virtual_warehouse.md",
+              "ceph_crush_map_placement.md",
+              "spanner_true_time_concurrency.md",
+              "diag_val_table_slas.md"
+            ]
+          },
+          {
+            "id": "v2_val_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "How fast is the system?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the boiling point of liquid helium at 2 atmospheres on Mars?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What was Project Helios's total fabrication cost in euros?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who authored the internal NVLink Generation 5 optical transceiver spec?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the default Slack webhook timeout inside Knowledge Radar Enterprise?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which Nobel Prize committee reviewed FlashAttention-3 in Stockholm?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid_rerank": {
+        "recall_at_1": {
+          "mean": 0.9091,
+          "std": 0.2467,
+          "ci_lower": 0.8409,
+          "ci_upper": 0.9621,
+          "n": 66
+        },
+        "recall_at_3": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "recall_at_10": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "precision_at_5": {
+          "mean": 0.2212,
+          "std": 0.0621,
+          "ci_lower": 0.2091,
+          "ci_upper": 0.2364,
+          "n": 66
+        },
+        "mrr": {
+          "mean": 0.9773,
+          "std": 0.1049,
+          "ci_lower": 0.947,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "ndcg_at_5": {
+          "mean": 0.9842,
+          "std": 0.0734,
+          "ci_lower": 0.9637,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_lower": 1.0,
+          "ci_upper": 1.0,
+          "n": 66
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "entity-specific": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "factual": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "keyword-heavy": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 10
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 1
+          },
+          "multi-hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 9
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "temporal": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 11
+          }
+        },
+        "abstention": {
+          "accuracy": 0.9079,
+          "precision": 1.0,
+          "recall": 0.3,
+          "f1": 0.4615,
+          "tp": 3,
+          "fp": 0,
+          "fn": 7,
+          "tn": 66
+        },
+        "retrieval_latency_ms": {
+          "p50": 19.059,
+          "p95": 26.361,
+          "p99": 30.212,
+          "mean": 19.837,
+          "trials": 3,
+          "trial_p95_ms": [
+            25.619,
+            26.534,
+            26.072
+          ],
+          "trial_p95_std": 0.458
+        },
+        "rerank_latency_ms": {
+          "p50": 686.608,
+          "p95": 759.063,
+          "p99": 805.648,
+          "mean": 669.148
+        },
+        "failure_count": 10,
+        "failures_sample": [
+          {
+            "id": "q096",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What is the current token inclusion limit in the 2025 Pro Developer Plan?",
+            "expected": [
+              "doc_kr_pricing_policy_2025.md"
+            ],
+            "retrieved": [
+              "doc_kr_pricing_policy_2023.md",
+              "doc_kr_pricing_policy_2025.md",
+              "doc_kr_architecture.md",
+              "diag_exact_advisory_test.md",
+              "doc_financial_q4_2024_report.md"
+            ]
+          },
+          {
+            "id": "q120",
+            "stage": "ranking",
+            "category": "comparison",
+            "query": "Contrast the static embedding approach in Knowledge Radar with dense neural vector search engines like FAISS.",
+            "expected": [
+              "doc_kr_architecture.md",
+              "faiss_gpu_vector_similarity.md"
+            ],
+            "retrieved": [
+              "doc_kr_release_notes_2024.md",
+              "doc_kr_architecture.md",
+              "faiss_gpu_vector_similarity.md",
+              "clickhouse_vectorized_execution.md",
+              "doc_kr_pricing_policy_2025.md"
+            ]
+          },
+          {
+            "id": "q051",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What allows asynchronous kernel I/O to avoid the cost of traditional context switches on modern Linux systems?",
+            "expected": [
+              "linux_io_uring_interface.md"
+            ],
+            "retrieved": [
+              "nginx_event_loop_epoll.md",
+              "linux_io_uring_interface.md",
+              "scylla_seastar_async_engine.md",
+              "docker_container_cgroups_namespaces.md",
+              "linux_kernel_ebpf.md"
+            ]
+          },
+          {
+            "id": "v2_val_amb_01",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "How fast is the system?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the boiling point of liquid helium at 2 atmospheres on Mars?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What was Project Helios's total fabrication cost in euros?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_04",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Who authored the internal NVLink Generation 5 optical transceiver spec?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_05",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the default Slack webhook timeout inside Knowledge Radar Enterprise?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_unans_06",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "Which Nobel Prize committee reviewed FlashAttention-3 in Stockholm?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v2_val_amb_02",
+            "stage": "abstention_error",
+            "category": "ambiguous",
+            "query": "Is the new pricing better?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.0152,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0455,
+        "significant": false,
+        "n": 66
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.0076,
+        "ci_lower": -0.0189,
+        "ci_upper": 0.0379,
+        "significant": false,
+        "n": 66
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": 0.0303,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0758,
+        "significant": false,
+        "n": 66
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": 0.0244,
+        "ci_lower": -0.0152,
+        "ci_upper": 0.0715,
+        "significant": false,
+        "n": 66
+      },
+      "rerank_vs_hybrid_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 66
+      },
+      "rerank_vs_hybrid_mrr": {
+        "mean_diff": 0.0114,
+        "ci_lower": -0.0303,
+        "ci_upper": 0.0568,
+        "significant": false,
+        "n": 66
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T16:38:29.710663+00:00",
+    "dataset_name": "benchmark_v2",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "tn": 7
+    },
+    "conflict_detection": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3
+    },
+    "fetched_pages": 11,
+    "source_date_coverage": 0.9091,
+    "authoritative_source_rate": 0.3636
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}

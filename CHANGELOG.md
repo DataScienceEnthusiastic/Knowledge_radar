@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0-rc1 (Update `16a476a`) — Release Readiness Hardening, Benchmark v3 & Provenance
+
+Remains **`2.0.0-rc1`** because live LLM generation evaluation (`not_run`, no provider keys/Ollama) and human claim-entailment calibration (`not_run`, `0/14` rows human-labelled) are incomplete.
+
+- Added `VerificationPolicy` (`warn`, `revise`, `abstain`) with one bounded revision pass, summed first/second-pass verification tokens, and per-stage token accounting (`QueryResult.stage_token_usage`: `temporal_classifier`, `generation`, `revision`, `verification`).
+- Upgraded `TenantUsageTracker` to atomic pre-call concurrency + estimated token reservation with post-call reconciliation (conservative fallback estimate when provider omits usage; documented single-process scope).
+- Preserved chunk-level web provenance (`WebVerifier.to_evidence_items_from_chunks`: section path, offsets, `fetched_url`, `claimed_canonical_url`, `web_content_hash`, `token_count_approximate`) wired to the configured embedding tokenizer.
+- Added optional cached model SHA-256 checksum verification (`KR_EMBEDDING_CHECKSUMS_JSON`, validated in `Settings` and failing closed without caching the model object on mismatch).
+- Added `benchmark_v3` v3.0.0 (`50` docs including real binary multi-page PDFs with tables, scanned PDFs, PNG OCR/charts, same-filename pairs, long docs, web spoof fixtures; `162` cases, `18` conversation cases, `8` tenant-isolation cases) without altering `benchmark_v2`.
+- Added `evaluation/calibration/` schema, labelling guide, unlabelled candidate rows (`0/14` human labels), and `calibration_runner.py` (`cohens_kappa`, returns `not_run` honestly without human labels).
+- Added `structured_claim_metrics` (value+unit parsing including compound engineering units), `estimate_cost_usd` (`cost_unknown` / `local_compute_only`), and policy-outcome `classify_injection_outcome` in `evaluation/metrics.py`.
+- Added `code_tree_hash`, warmup exclusion, repeated latency trials (`p95 std`), and `per_category_recall_at_5` in `retrieval_runner.py`; tightened `evaluation/report.py --check-readme` to validate both `README.md` and `docs/evaluation.md` (hashes, counts, metrics, generation status, web fixture mode, version, and latencies).
+- Added `scripts/benchmark_scale.py` measuring exact NumPy cosine search and SQLite WAL cold load / RAM at 1k, 10k, and 50k chunks (`docs/operations.md`), plus targeted failure-path, concurrency, migration, backup/restore, and guardrail tests (`tests/unit/test_hardening_and_policies.py`).
+
 ## 2.0.0-rc1 — Audit Remediation, Security Hardening, Identity Fixes & Expanded Evaluation
 
 Release candidate status because live LLM generation evaluation remains `not_run` (no provider credentials/Ollama available) and human-labelled claim-entailment calibration has not yet been conducted.

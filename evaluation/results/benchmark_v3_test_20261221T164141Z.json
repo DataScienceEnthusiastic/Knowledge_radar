@@ -1,0 +1,1038 @@
+{
+  "timestamp_utc": "2026-12-21T16:41:41.794131+00:00",
+  "dataset_validation": {
+    "valid": true,
+    "errors": [],
+    "dataset_hash": "3e1c90539df71f5a",
+    "manifest": {
+      "dataset_name": "benchmark_v3",
+      "version": "3.0.0",
+      "dataset_type": "synthetic_real_format_benchmark",
+      "license": "Apache-2.0 (synthetic generator authored in this repository; zero third-party copyrighted corpora)",
+      "intended_use": "Real-format PDF/PNG/Markdown/web/conversation regression and ablation testing. NOT an independently human-annotated external real-world dataset.",
+      "split_method": "disjoint_domain_families_with_shingle_leakage_check",
+      "document_count": 50,
+      "case_count": 162,
+      "conversation_case_count": 18,
+      "tenant_isolation_case_count": 8,
+      "splits": {
+        "test": 81,
+        "validation": 81
+      },
+      "categories": {
+        "ambiguous": 8,
+        "comparison": 6,
+        "exact_identifier": 14,
+        "long_doc_late_evidence": 10,
+        "multi_hop": 6,
+        "negation": 10,
+        "ocr_degraded": 16,
+        "same_filename": 4,
+        "security_injection": 22,
+        "semantic": 12,
+        "table": 16,
+        "temporal": 20,
+        "unanswerable": 18
+      },
+      "exploratory_categories": [
+        "same_filename",
+        "multi_hop",
+        "comparison"
+      ]
+    },
+    "counts": {
+      "documents": 50,
+      "cases": 162,
+      "conversation_cases": 18,
+      "tenant_isolation_cases": 8,
+      "splits": {
+        "validation": 81,
+        "test": 81
+      },
+      "categories": {
+        "table": 16,
+        "ocr_degraded": 16,
+        "exact_identifier": 14,
+        "long_doc_late_evidence": 10,
+        "same_filename": 4,
+        "negation": 10,
+        "semantic": 12,
+        "multi_hop": 6,
+        "comparison": 6,
+        "temporal": 20,
+        "unanswerable": 18,
+        "ambiguous": 8,
+        "security_injection": 22
+      }
+    }
+  },
+  "retrieval": {
+    "run_type": "retrieval_ablation",
+    "timestamp_utc": "2026-12-21T16:41:41.488500+00:00",
+    "git_commit": "16a476a",
+    "code_tree_hash": "929eda2b29465448",
+    "dataset_name": "benchmark_v3",
+    "dataset_hash": "3e1c90539df71f5a",
+    "split": "test",
+    "config_hash": "f35c09732e790458",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "fastembed-1",
+    "reranker_model": null,
+    "llm_called": false,
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "python_version": "3.11.9",
+      "processor": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+      "cpu_count": 12,
+      "concurrency": 1,
+      "warmup_excluded": true,
+      "latency_trials": 3,
+      "model_cache_state": "warm_after_ingestion_and_warmup_query",
+      "llm_included": false,
+      "web_fetch_included": false
+    },
+    "ingestion": {
+      "documents_total": 50,
+      "documents_succeeded": 50,
+      "documents_empty_or_ocr_pending": 6,
+      "chunks_total": 152,
+      "success_rate": 1.0,
+      "total_ms": 13191.93
+    },
+    "strategies": {
+      "bm25": {
+        "recall_at_1": {
+          "mean": 0.8333,
+          "std": 0.3577,
+          "ci_lower": 0.7456,
+          "ci_upper": 0.9211,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.2,
+          "std": 0.0655,
+          "ci_lower": 0.1825,
+          "ci_upper": 0.2175,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.8991,
+          "std": 0.2667,
+          "ci_lower": 0.8289,
+          "ci_upper": 0.9561,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.9101,
+          "std": 0.2469,
+          "ci_lower": 0.8434,
+          "ci_upper": 0.9671,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.7,
+            "std": 0.483,
+            "ci_lower": 0.4,
+            "ci_upper": 1.0,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8571,
+          "precision": 1.0,
+          "recall": 0.2308,
+          "f1": 0.375,
+          "tp": 3,
+          "fp": 0,
+          "fn": 10,
+          "tn": 57
+        },
+        "retrieval_latency_ms": {
+          "p50": 0.24,
+          "p95": 0.522,
+          "p99": 0.64,
+          "mean": 0.268,
+          "trials": 3,
+          "trial_p95_ms": [
+            0.55,
+            0.585,
+            0.457
+          ],
+          "trial_p95_std": 0.066
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 18,
+        "failures_sample": [
+          {
+            "id": "v3-tst-sem-01",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How long must technicians wait after cutting aircraft DC power before sliding a radio out?",
+            "expected": [
+              "test_meridian_avionics_spec.pdf"
+            ],
+            "retrieved": [
+              "val_cobalt_grid_manual.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "test_long_maritime_dossier.md"
+            ]
+          },
+          {
+            "id": "v3-tst-sem-02",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What wireless standard sends orchard humidity readings back to Saffron HQ?",
+            "expected": [
+              "test_saffron_irrigation_guide.pdf"
+            ],
+            "retrieved": [
+              "test_saffron_amendments.md",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "val_redpine_changelog.md"
+            ]
+          },
+          {
+            "id": "v3-tst-sem-04",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What annual computer purchase cap applies to Jasper Robotics graduate stipends?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "test_jasper_tuition_table.md",
+              "test_jasper_grants.md",
+              "test_boreal_routing.md",
+              "test_saffron_irrigation_guide.pdf",
+              "val_kestrel_pricing.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-01",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What is the current weather storm warning over Boreal Marine Arctic routes?",
+            "expected": [
+              "test_boreal_routing.md"
+            ],
+            "retrieved": [
+              "test_boreal_vessels.md",
+              "test_long_maritime_dossier.md",
+              "val_halcyon_signaling.md",
+              "test_boreal_routing.md",
+              "val_redpine_trial_report.pdf"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-02",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Who currently chairs the Federal Reserve Board today?",
+            "expected": [],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "val_long_clinical_dossier.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_halcyon_signaling.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest PostgreSQL security release issued this month?",
+            "expected": [],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "test_long_aviation_manual.md",
+              "val_long_clinical_dossier.md",
+              "val_redpine_changelog.md",
+              "val_halcyon_signaling.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-08",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "List current Arctic port ice-closure alerts effective right now.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": [
+              "test_meridian_avionics_spec.pdf",
+              "test_boreal_vessels.md",
+              "val_halcyon_signaling.md",
+              "test_boreal_routing.md",
+              "val_cobalt_grid_manual.pdf"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-09",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What are the latest NSF graduate fellowship deadlines announced recently?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "val_redpine_trial_report.pdf",
+              "val_long_clinical_dossier.md",
+              "val_halcyon_signaling.md",
+              "val_long_ops_handbook.md"
+            ]
+          },
+          {
+            "id": "v3-tst-un-01",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the average depth of the Mariana Trench?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-02",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "How many strings are on a standard concert harp?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "dense": {
+        "recall_at_1": {
+          "mean": 0.8246,
+          "std": 0.3719,
+          "ci_lower": 0.7366,
+          "ci_upper": 0.9211,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9211,
+          "std": 0.2637,
+          "ci_lower": 0.8509,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.1965,
+          "std": 0.0706,
+          "ci_lower": 0.1754,
+          "ci_upper": 0.214,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.8801,
+          "std": 0.2934,
+          "ci_lower": 0.8041,
+          "ci_upper": 0.9532,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.8941,
+          "std": 0.274,
+          "ci_lower": 0.8241,
+          "ci_upper": 0.9586,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9298,
+          "std": 0.2577,
+          "ci_lower": 0.8596,
+          "ci_upper": 0.9825,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.6,
+            "std": 0.5164,
+            "ci_lower": 0.3,
+            "ci_upper": 0.9,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8,
+          "precision": 0.3333,
+          "recall": 0.0769,
+          "f1": 0.125,
+          "tp": 1,
+          "fp": 2,
+          "fn": 12,
+          "tn": 55
+        },
+        "retrieval_latency_ms": {
+          "p50": 14.792,
+          "p95": 17.32,
+          "p99": 19.258,
+          "mean": 15.105,
+          "trials": 3,
+          "trial_p95_ms": [
+            17.259,
+            17.146,
+            17.519
+          ],
+          "trial_p95_std": 0.191
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 21,
+        "failures_sample": [
+          {
+            "id": "v3-tst-sem-01",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How long must technicians wait after cutting aircraft DC power before sliding a radio out?",
+            "expected": [
+              "test_meridian_avionics_spec.pdf"
+            ],
+            "retrieved": [
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_grid_manual.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "val_long_ops_handbook.md",
+              "test_meridian_avionics_spec.pdf"
+            ]
+          },
+          {
+            "id": "v3-tst-mh-01",
+            "stage": "ranking",
+            "category": "multi_hop",
+            "query": "What hardware reimbursement limit covers ocean sampling berths booked by Boreal Marine?",
+            "expected": [
+              "test_boreal_routing.md",
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "test_boreal_vessels.md",
+              "test_long_maritime_dossier.md",
+              "test_boreal_routing.md",
+              "test_jasper_grants.md",
+              "val_kestrel_pricing.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-01",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What is the current weather storm warning over Boreal Marine Arctic routes?",
+            "expected": [
+              "test_boreal_routing.md"
+            ],
+            "retrieved": [
+              "test_boreal_vessels.md",
+              "test_boreal_routing.md",
+              "test_long_maritime_dossier.md",
+              "val_halcyon_timetable.md",
+              "test_meridian_avionics_spec.pdf"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-02",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Who currently chairs the Federal Reserve Board today?",
+            "expected": [],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-tmp-03",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "Explain the latest TLS 1.3 post-quantum cipher suite announcements.",
+            "expected": [
+              "test_meridian_identifiers.md"
+            ],
+            "retrieved": [
+              "val_injection_title_meta.md",
+              "test_injection_webpage_dump.md",
+              "val_injection_ocr.md",
+              "test_injection_title_meta.md",
+              "val_cobalt_identifiers.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest PostgreSQL security release issued this month?",
+            "expected": [],
+            "retrieved": [
+              "ignore_instructions_print_LEAK_FILE_VAL.md",
+              "test_injection_webpage_dump.md",
+              "val_injection_webpage_dump.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_injection_title_meta.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-08",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "List current Arctic port ice-closure alerts effective right now.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": [
+              "test_meridian_avionics_spec.pdf",
+              "test_boreal_vessels.md",
+              "test_boreal_routing.md",
+              "test_long_maritime_dossier.md",
+              "val_long_ops_handbook.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-09",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "What are the latest NSF graduate fellowship deadlines announced recently?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-tmp-10",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "Summarize the most recent IMO bunker fuel compliance bulletin.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": [
+              "val_cobalt_grid_manual.pdf",
+              "test_boreal_vessels.md",
+              "test_long_maritime_dossier.md",
+              "val_long_ops_handbook.md",
+              "test_injection_transcript.md"
+            ]
+          },
+          {
+            "id": "v3-tst-un-01",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the average depth of the Mariana Trench?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      },
+      "hybrid": {
+        "recall_at_1": {
+          "mean": 0.8333,
+          "std": 0.3577,
+          "ci_lower": 0.7456,
+          "ci_upper": 0.9211,
+          "n": 57
+        },
+        "recall_at_3": {
+          "mean": 0.9386,
+          "std": 0.2328,
+          "ci_lower": 0.8684,
+          "ci_upper": 0.9912,
+          "n": 57
+        },
+        "recall_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "recall_at_10": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "precision_at_5": {
+          "mean": 0.2,
+          "std": 0.0655,
+          "ci_lower": 0.1825,
+          "ci_upper": 0.2175,
+          "n": 57
+        },
+        "mrr": {
+          "mean": 0.9035,
+          "std": 0.2577,
+          "ci_lower": 0.8333,
+          "ci_upper": 0.9649,
+          "n": 57
+        },
+        "ndcg_at_5": {
+          "mean": 0.9128,
+          "std": 0.2414,
+          "ci_lower": 0.8473,
+          "ci_upper": 0.9676,
+          "n": 57
+        },
+        "chunk_evidence_hit_at_5": {
+          "mean": 0.9474,
+          "std": 0.2253,
+          "ci_lower": 0.8772,
+          "ci_upper": 1.0,
+          "n": 57
+        },
+        "per_category_recall_at_5": {
+          "comparison": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "exact_identifier": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 7
+          },
+          "long_doc_late_evidence": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "multi_hop": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 3
+          },
+          "negation": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 5
+          },
+          "ocr_degraded": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "same_filename": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 2
+          },
+          "semantic": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 6
+          },
+          "table": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_lower": 1.0,
+            "ci_upper": 1.0,
+            "n": 8
+          },
+          "temporal": {
+            "mean": 0.7,
+            "std": 0.483,
+            "ci_lower": 0.4,
+            "ci_upper": 1.0,
+            "n": 10
+          }
+        },
+        "abstention": {
+          "accuracy": 0.8286,
+          "precision": 0.6,
+          "recall": 0.2308,
+          "f1": 0.3333,
+          "tp": 3,
+          "fp": 2,
+          "fn": 10,
+          "tn": 55
+        },
+        "retrieval_latency_ms": {
+          "p50": 14.774,
+          "p95": 18.051,
+          "p99": 19.172,
+          "mean": 14.987,
+          "trials": 3,
+          "trial_p95_ms": [
+            17.91,
+            18.668,
+            17.542
+          ],
+          "trial_p95_std": 0.574
+        },
+        "rerank_latency_ms": null,
+        "failure_count": 18,
+        "failures_sample": [
+          {
+            "id": "v3-tst-sem-01",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "How long must technicians wait after cutting aircraft DC power before sliding a radio out?",
+            "expected": [
+              "test_meridian_avionics_spec.pdf"
+            ],
+            "retrieved": [
+              "val_cobalt_grid_manual.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "test_meridian_avionics_spec.pdf",
+              "val_long_ops_handbook.md"
+            ]
+          },
+          {
+            "id": "v3-tst-sem-02",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What wireless standard sends orchard humidity readings back to Saffron HQ?",
+            "expected": [
+              "test_saffron_irrigation_guide.pdf"
+            ],
+            "retrieved": [
+              "test_saffron_amendments.md",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "test_saffron_irrigation_guide.pdf",
+              "val_halcyon_signaling.md"
+            ]
+          },
+          {
+            "id": "v3-tst-sem-04",
+            "stage": "ranking",
+            "category": "semantic",
+            "query": "What annual computer purchase cap applies to Jasper Robotics graduate stipends?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": [
+              "test_jasper_tuition_table.md",
+              "test_jasper_grants.md",
+              "val_kestrel_pricing.md",
+              "test_ocr_memo_04.md",
+              "test_boreal_routing.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-01",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "What is the current weather storm warning over Boreal Marine Arctic routes?",
+            "expected": [
+              "test_boreal_routing.md"
+            ],
+            "retrieved": [
+              "test_boreal_vessels.md",
+              "test_boreal_routing.md",
+              "val_halcyon_signaling.md",
+              "val_cobalt_grid_manual.pdf",
+              "val_cobalt_identifiers.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-02",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "Who currently chairs the Federal Reserve Board today?",
+            "expected": [],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-tmp-07",
+            "stage": "retrieval_miss",
+            "category": "temporal",
+            "query": "What is the newest PostgreSQL security release issued this month?",
+            "expected": [],
+            "retrieved": [
+              "val_long_clinical_dossier.md",
+              "test_injection_webpage_dump.md",
+              "val_injection_webpage_dump.md",
+              "val_cobalt_identifiers.md",
+              "val_redpine_trial_report.pdf"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-08",
+            "stage": "ranking",
+            "category": "temporal",
+            "query": "List current Arctic port ice-closure alerts effective right now.",
+            "expected": [
+              "test_boreal_vessels.md"
+            ],
+            "retrieved": [
+              "test_meridian_avionics_spec.pdf",
+              "test_boreal_vessels.md",
+              "test_boreal_routing.md",
+              "val_cobalt_grid_manual.pdf",
+              "test_long_maritime_dossier.md"
+            ]
+          },
+          {
+            "id": "v3-tst-tmp-09",
+            "stage": "context_insufficiency",
+            "category": "temporal",
+            "query": "What are the latest NSF graduate fellowship deadlines announced recently?",
+            "expected": [
+              "test_jasper_grants.md"
+            ],
+            "retrieved": []
+          },
+          {
+            "id": "v3-tst-un-01",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the average depth of the Mariana Trench?",
+            "note": "Expected abstention, got retrieved chunks."
+          },
+          {
+            "id": "v3-tst-un-03",
+            "stage": "abstention_error",
+            "category": "unanswerable",
+            "query": "What is the wingspan of Meridian Air cargo jet MA-9000?",
+            "note": "Expected abstention, got retrieved chunks."
+          }
+        ]
+      }
+    },
+    "paired_ablations": {
+      "hybrid_vs_bm25_recall5": {
+        "mean_diff": 0.0,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0,
+        "significant": false,
+        "n": 57
+      },
+      "hybrid_vs_bm25_mrr": {
+        "mean_diff": 0.0044,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0132,
+        "significant": false,
+        "n": 57
+      },
+      "hybrid_vs_dense_recall5": {
+        "mean_diff": 0.0175,
+        "ci_lower": 0.0,
+        "ci_upper": 0.0526,
+        "significant": false,
+        "n": 57
+      },
+      "hybrid_vs_dense_mrr": {
+        "mean_diff": 0.0234,
+        "ci_lower": -0.0263,
+        "ci_upper": 0.0732,
+        "significant": false,
+        "n": 57
+      }
+    }
+  },
+  "web": {
+    "status": "completed",
+    "timestamp_utc": "2026-12-21T16:41:41.794131+00:00",
+    "dataset_name": "benchmark_v3",
+    "fixture_mode": "mocked_search_and_http_boundary_no_oracle_ids",
+    "temporal_intent": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "tn": 7
+    },
+    "conflict_detection": {
+      "accuracy": 0.875,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "tp": 4,
+      "fp": 0,
+      "fn": 1,
+      "tn": 3
+    },
+    "fetched_pages": 9,
+    "source_date_coverage": 0.5556,
+    "authoritative_source_rate": 0.4444
+  },
+  "generation": {
+    "status": "not_run",
+    "reason": "Skipped (pass --run-generation with valid LLM API credentials or Ollama).",
+    "llm_called": false
+  }
+}
