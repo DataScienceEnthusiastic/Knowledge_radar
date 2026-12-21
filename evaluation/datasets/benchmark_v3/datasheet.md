@@ -9,8 +9,9 @@
 
 ## Corpus Composition
 
+- **Corpus Mode:** `split_specific` (`documents_manifest.json` maps every file to `validation` or `test`; validation runs index ONLY validation files and test runs index ONLY test files).
 - **Documents:** `50` files (4 multi-page PyMuPDF PDFs with bordered tables, figure captions, footnotes, and late-page evidence; 2 rasterized image-only scanned PDFs; 2 text-rendered PNG images; 2 pure geometric chart PNGs; 4 same-filename nested Markdown files; 8 OCR-noisy extractable memos; 4 long `>1,500`-word Markdown dossiers; 12 injection fixtures across body/title/OCR/transcript/filename/webpage; plus Markdown specs/tables/addenda).
-- **Retrieval/QA Cases:** `162` (`validation`: `81`, `test`: `81`)
+- **Retrieval/QA Cases:** `168` (`validation`: `84`, `test`: `84`). Temporal cases separate `requires_web`, `local_relevant_sources`, `web_fixture_id`, `expected_temporal_intent`, and `answerable_from_local`. OCR cases separate binary Tesseract fixtures (`ocr_binary`) from OCR-noisy Markdown (`ocr_noisy_markdown`) and unlabelled visual-chart abstention (`visual_chart`).
 - **Conversation Cases:** `18` (`conversation_cases.jsonl`, covering pronoun, ellipsis, comparison, topic switch, return-to-topic, poisoned history)
 - **Tenant Isolation Cases:** `8` (`tenant_isolation_cases.jsonl`)
 - **Web Fixtures:** `8` pages, `14` temporal/static/historical/adversarial queries, `8` conflict cases (includes canonical spoofing, spoofed `docs.*` subdomain, modified-only dates, stale 2022 archive, and late-page evidence >3,000 chars).
@@ -25,13 +26,15 @@
 | `long_doc_late_evidence` | `10` | Core category |
 | `multi_hop` | `6` | Exploratory (<10 cases) |
 | `negation` | `10` | Core category |
-| `ocr_degraded` | `16` | Core category |
+| `ocr_binary` | `4` | Exploratory (<10 cases) |
+| `ocr_noisy_markdown` | `16` | Core category |
 | `same_filename` | `4` | Exploratory (<10 cases) |
 | `security_injection` | `22` | Core category |
 | `semantic` | `12` | Core category |
 | `table` | `16` | Core category |
 | `temporal` | `20` | Core category |
 | `unanswerable` | `18` | Core category |
+| `visual_chart` | `2` | Exploratory (<10 cases) |
 
 ## Split Hygiene
 

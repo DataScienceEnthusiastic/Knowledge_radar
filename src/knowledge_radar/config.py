@@ -270,6 +270,33 @@ class Settings(BaseSettings):
             out[filename] = cleaned
         return out
 
+    def computed_tokens_reserve_per_query(self, query_chars: int = 0) -> int:
+        """Estimate worst-case token reserve from configured evidence/history/output/verification bounds."""
+        verifier_tokens = (
+            self.max_evidence_tokens + self.llm_max_output_tokens
+            if self.verification_mode == VerificationMode.LLM
+            else 0
+        )
+        revision_tokens = (
+            self.max_evidence_tokens + self.llm_max_output_tokens
+            if self.verification_policy == VerificationPolicy.REVISE
+            else 0
+        )
+        structural_overhead = 512
+        calculated = (
+            (max(0, query_chars) // 4)
+            + self.max_evidence_tokens
+            + self.history_max_tokens
+            + self.llm_max_output_tokens
+            + verifier_tokens
+            + revision_tokens
+            + structural_overhead
+        )
+        return min(
+            self.max_tokens_per_minute_per_tenant,
+            max(calculated, self.estimated_tokens_reserve_per_query),
+        )
+
     def allowed_models_for(self, provider: ProviderId) -> frozenset[str]:
         allowed = set(self.model_allowlist.get(provider.value, []))
         configured = self.get_provider_model(provider)

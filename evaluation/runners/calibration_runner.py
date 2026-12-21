@@ -45,6 +45,7 @@ def cohens_kappa(labels_a: list[str], labels_b: list[str]) -> float | None:
 def run_calibration_evaluation(
     dataset_path: Path,
     *,
+    second_annotator_path: Path | None = None,
     verifier: ClaimVerifier | None = None,
 ) -> dict[str, Any]:
     """Evaluate a ClaimVerifier strictly against human-labelled rows.
@@ -63,6 +64,20 @@ def run_calibration_evaluation(
         for line in dataset_path.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    if second_annotator_path is not None and second_annotator_path.is_file():
+        by_id = {
+            r["id"]: r
+            for r in (
+                json.loads(line)
+                for line in second_annotator_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            )
+        }
+        for row in rows:
+            match = by_id.get(row.get("id"))
+            if match:
+                row.setdefault("second_human_label", match.get("second_human_label"))
+                row.setdefault("second_annotator_id", match.get("second_annotator_id"))
     labelled = [r for r in rows if r.get("human_label") in VALID_LABELS and r.get("annotator_id")]
     if not labelled or len(labelled) < len(rows):
         return {

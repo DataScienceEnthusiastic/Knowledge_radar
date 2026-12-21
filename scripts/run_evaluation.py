@@ -17,7 +17,9 @@ if str(ROOT) not in sys.path:
 
 from evaluation.datasets.validate import validate_dataset  # noqa: E402
 from evaluation.report import generate_markdown_report  # noqa: E402
+from evaluation.runners.conversation_runner import run_conversation_evaluation  # noqa: E402
 from evaluation.runners.generation_runner import run_generation_evaluation  # noqa: E402
+from evaluation.runners.isolation_runner import run_isolation_evaluation  # noqa: E402
 from evaluation.runners.retrieval_runner import run_retrieval_evaluation  # noqa: E402
 from evaluation.runners.web_runner import run_web_evaluation  # noqa: E402
 
@@ -120,6 +122,18 @@ def main() -> int:
         latency_trials=args.latency_trials,
     )
     web = run_web_evaluation(dataset_dir)
+    conversation = run_conversation_evaluation(
+        dataset_dir=dataset_dir,
+        split=args.split,
+        settings=settings,
+        embedding_provider=embedder,
+    )
+    tenant_isolation = run_isolation_evaluation(
+        dataset_dir=dataset_dir,
+        split=args.split,
+        settings=settings,
+        embedding_provider=embedder,
+    )
     if args.run_generation:
         generation = run_generation_evaluation(
             dataset_dir=dataset_dir,
@@ -141,6 +155,8 @@ def main() -> int:
         "dataset_validation": validation,
         "retrieval": retrieval,
         "web": web,
+        "conversation": conversation,
+        "tenant_isolation": tenant_isolation,
         "generation": generation,
     }
     results_dir = ROOT / args.results_dir

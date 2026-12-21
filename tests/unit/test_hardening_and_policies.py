@@ -579,3 +579,148 @@ def test_streamlit_local_bind_guardrail_blocks_public_address(tmp_path: Path) ->
             assert _check_local_bind_guardrail(container) is True
     finally:
         container.close()
+
+
+def test_split_specific_corpus_excludes_test_docs_from_validation() -> None:
+    from evaluation.runners.retrieval_runner import (
+        _select_documents_for_split,
+        compute_release_tree_hash,
+    )
+
+    v3_dir = ROOT / "evaluation" / "datasets" / "benchmark_v3"
+    mode, val_docs = _select_documents_for_split(v3_dir, "validation")
+    _, test_docs = _select_documents_for_split(v3_dir, "test")
+    assert mode == "split_specific"
+    val_rels = {rel for _p, rel, _m in val_docs}
+    test_rels = {rel for _p, rel, _m in test_docs}
+    assert val_rels and test_rels and val_rels.isdisjoint(test_rels)
+    assert len(compute_release_tree_hash(ROOT)) == 16
+
+
+def test_usage_tracker_blocks_after_actual_usage_exceeds_reservation() -> None:
+    tracker = TenantUsageTracker(max_concurrent=4, max_tokens_per_minute=5000)
+    reserved = tracker.reserve_query_budget("tenant-overrun", 2000)
+    tracker.release_query_budget("tenant-overrun", reserved_tokens=reserved, actual_tokens=4800)
+    with pytest.raises(RateLimitError):
+        tracker.reserve_query_budget("tenant-overrun", 500)
+
+    base = Settings(
+        verification_mode=VerificationMode.NONE, verification_policy=VerificationPolicy.WARN
+    )
+    llm_revise = Settings(
+        verification_mode=VerificationMode.LLM, verification_policy=VerificationPolicy.REVISE
+    )
+    assert llm_revise.computed_tokens_reserve_per_query(
+        200
+    ) > base.computed_tokens_reserve_per_query(200)
+
+
+def test_conversation_and_isolation_runners_and_blind_calibration_packet() -> None:
+    from evaluation.runners.conversation_runner import run_conversation_evaluation
+    from evaluation.runners.isolation_runner import run_isolation_evaluation
+
+    v3_dir = ROOT / "evaluation" / "datasets" / "benchmark_v3"
+    cfg = Settings(min_dense_score=0.1, min_bm25_score=0.5)
+    emb = DeterministicTestEmbedder(dimension=64)
+    tc = make_regex_token_counter()
+
+    conv = run_conversation_evaluation(
+        dataset_dir=v3_dir,
+        split="validation",
+        settings=cfg,
+        embedding_provider=emb,
+        token_counter=tc,
+    )
+    assert conv["status"] == "completed"
+    assert conv["llm_called"] is False
+    assert conv["cases_total"] == 9
+    assert conv["poison_violations"] == 0
+
+    iso = run_isolation_evaluation(
+        dataset_dir=v3_dir,
+        split="validation",
+        settings=cfg,
+        embedding_provider=emb,
+        token_counter=tc,
+    )
+    assert iso["status"] == "completed"
+    assert iso["cases_total"] == 4
+    assert iso["leaks"] == 0
+    assert iso["passed"] == 4
+
+    cal_dir = ROOT / "evaluation" / "calibration"
+    for fname in (
+        "annotator_a_blind.jsonl",
+        "annotator_b_blind.jsonl",
+        "unlabelled_candidates.jsonl",
+    ):
+        rows = [
+            json.loads(line)
+            for line in (cal_dir / fname).read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert len(rows) == 105
+        assert all("expected_issue_type" not in r and "generator_intent" not in r for r in rows)
+    res_cal = run_calibration_evaluation(
+        cal_dir / "annotator_a_blind.jsonl",
+        second_annotator_path=cal_dir / "annotator_b_blind.jsonl",
+    )
+    assert res_cal["status"] == "not_run"
+    assert res_cal["rows_total"] == 105
+
+
+def test_provider_errors_streamlit_upload_youtube_and_search_sanitizer() -> None:
+    from knowledge_radar.errors import AuthenticationError, KnowledgeRadarError
+    from knowledge_radar.ingestion.youtube import extract_youtube
+    from knowledge_radar.ui.streamlit_app import _read_upload_bounded_ui
+    from knowledge_radar.web.search import sanitize_search_query
+
+    def mk_client(code: int, text: str) -> OpenAICompatClient:
+        return OpenAICompatClient(
+            provider=ProviderId.GEMINI,
+            base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+            model="gemini-2.0-flash",
+            api_key="sk-secret-value-1234567890",
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda req: httpx.Response(code, text=text))
+            ),
+        )
+
+    with pytest.raises(AuthenticationError):
+        asyncio.run(mk_client(401, "bad key").complete([{"role": "user", "content": "hi"}]))
+    with pytest.raises(RateLimitError):
+        asyncio.run(mk_client(429, "slow down").complete([{"role": "user", "content": "hi"}]))
+    with pytest.raises(ProviderUnavailableError, match="HTTP 503"):
+        asyncio.run(mk_client(503, "down").complete([{"role": "user", "content": "hi"}]))
+    with pytest.raises(ProviderUnavailableError) as exc_info:
+        asyncio.run(
+            mk_client(400, "invalid request sk-12345678901234567890").complete(
+                [{"role": "user", "content": "hi"}]
+            )
+        )
+    assert "sk-12345678901234567890" not in str(exc_info.value)
+
+    class _BigUpload:
+        name = "huge.pdf"
+        size = 500
+
+        def seek(self, _pos: int) -> None:
+            pass
+
+        def read(self, _n: int = -1) -> bytes:
+            return b"x" * 500
+
+    with pytest.raises(KnowledgeRadarError) as up_err:
+        _read_upload_bounded_ui(_BigUpload(), max_bytes=100)
+    assert up_err.value.status_code == 413
+
+    with pytest.raises(ExtractionFailureError, match="valid 11-character"):
+        extract_youtube("https://evil.example/watch?v=dQw4w9WgXcQ")
+
+    sanitized = sanitize_search_query(
+        r"Check doc_abc12345 email ops@company.com C:\secret\file.pdf sk-abcdef123456789012345 latest Raft"
+    )
+    assert "ops@company.com" not in sanitized
+    assert "doc_abc12345" not in sanitized
+    assert "sk-abcdef" not in sanitized
+    assert "Raft" in sanitized

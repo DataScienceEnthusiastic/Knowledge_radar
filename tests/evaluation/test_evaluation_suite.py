@@ -254,11 +254,21 @@ def test_evaluation_run_repository_and_readme_check(tmp_path: Path) -> None:
                     "retrieval": {
                         "dataset_hash": "1111222233334444",
                         "config_hash": "aaaabbbbccccdddd",
+                        "code_tree_hash": "9999888877776666",
+                        "release_tree_hash": "5555444433332222",
                         "strategies": {
                             "hybrid": {
-                                "recall_at_5": {"mean": 0.9500},
-                                "mrr": {"mean": 0.9100},
+                                "recall_at_1": {"mean": 0.9000, "n": 10},
+                                "recall_at_5": {"mean": 0.9500, "n": 10},
+                                "mrr": {"mean": 0.9100, "n": 10},
+                                "ndcg_at_5": {"mean": 0.9200, "n": 10},
                                 "abstention": {"f1": 0.7500},
+                                "retrieval_latency_ms": {
+                                    "p50": 10.00,
+                                    "p95": 15.00,
+                                    "p99": 20.00,
+                                    "trial_p95_std": 0.50,
+                                },
                             }
                         },
                     }
@@ -275,16 +285,22 @@ def test_evaluation_run_repository_and_readme_check(tmp_path: Path) -> None:
     assert (
         not ok and any("README" in e for e in errs) and any("docs/evaluation.md" in e for e in errs)
     )
-    synced = "2.0.0-rc1 1111222233334444 aaaabbbbccccdddd 0.9500 0.9100 0.7500 not_run"
-    readme.write_text(synced, encoding="utf-8")
-    eval_doc.write_text(synced, encoding="utf-8")
+    table = (
+        "2.0.0-rc1 1111222233334444 aaaabbbbccccdddd 9999888877776666 5555444433332222 not_run\n"
+        "| Dataset & Split | Strategy | Recall@1 | Recall@5 | MRR | nDCG@5 | Abstention F1 | Latency p50/p95/p99 (ms) | p95 std (ms) |\n"
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+        "| `benchmark_v2` val | `hybrid` | 0.9000 | 0.9500 | 0.9100 | 0.9200 | 0.7500 | 10.00 / 15.00 / 20.00 | 0.50 |\n"
+        "| `benchmark_v2` test | `hybrid` | 0.9000 | 0.9500 | 0.9100 | 0.9200 | 0.7500 | 10.00 / 15.00 / 20.00 | 0.50 |\n"
+    )
+    readme.write_text(table, encoding="utf-8")
+    eval_doc.write_text(table, encoding="utf-8")
     ok2, errs2 = check_readme_consistency(readme, res_dir, eval_doc_path=eval_doc)
     assert ok2 and not errs2
-    eval_doc.write_text(
-        "2.0.0-rc1 1111222233334444 aaaabbbbccccdddd 0.9999 0.9100 0.7500 not_run", encoding="utf-8"
-    )
+    # Mutating a single latency cell must fail structured table verification.
+    drifted = table.replace("10.00 / 15.00 / 20.00", "10.00 / 99.99 / 20.00", 1)
+    eval_doc.write_text(drifted, encoding="utf-8")
     ok3, errs3 = check_readme_consistency(readme, res_dir, eval_doc_path=eval_doc)
-    assert not ok3 and any("0.9500" in e for e in errs3)
+    assert not ok3 and any("latency_p50_p95_p99" in e for e in errs3)
 
 
 @pytest.mark.slow

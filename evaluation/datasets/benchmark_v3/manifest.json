@@ -1,17 +1,19 @@
 {
   "dataset_name": "benchmark_v3",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "dataset_type": "synthetic_real_format_benchmark",
+  "corpus_mode": "split_specific",
+  "documents_manifest": "documents_manifest.json",
   "license": "Apache-2.0 (synthetic generator authored in this repository; zero third-party copyrighted corpora)",
-  "intended_use": "Real-format PDF/PNG/Markdown/web/conversation regression and ablation testing. NOT an independently human-annotated external real-world dataset.",
-  "split_method": "disjoint_domain_families_with_shingle_leakage_check",
+  "intended_use": "Real-format PDF/PNG/Markdown/web/conversation regression and ablation testing with strictly split-specific corpora. NOT an independently human-annotated external real-world dataset.",
+  "split_method": "disjoint_split_specific_corpora_and_shingle_leakage_check",
   "document_count": 50,
-  "case_count": 162,
+  "case_count": 168,
   "conversation_case_count": 18,
   "tenant_isolation_case_count": 8,
   "splits": {
-    "test": 81,
-    "validation": 81
+    "test": 84,
+    "validation": 84
   },
   "categories": {
     "ambiguous": 8,
@@ -20,17 +22,21 @@
     "long_doc_late_evidence": 10,
     "multi_hop": 6,
     "negation": 10,
-    "ocr_degraded": 16,
+    "ocr_binary": 4,
+    "ocr_noisy_markdown": 16,
     "same_filename": 4,
     "security_injection": 22,
     "semantic": 12,
     "table": 16,
     "temporal": 20,
-    "unanswerable": 18
+    "unanswerable": 18,
+    "visual_chart": 2
   },
   "exploratory_categories": [
     "same_filename",
     "multi_hop",
-    "comparison"
+    "comparison",
+    "ocr_binary",
+    "visual_chart"
   ]
 }

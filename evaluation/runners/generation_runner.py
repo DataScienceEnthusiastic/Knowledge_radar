@@ -21,7 +21,12 @@ from evaluation.metrics import (
     latency_percentiles,
     structured_claim_metrics,
 )
-from evaluation.runners.retrieval_runner import _git_commit, compute_code_tree_hash
+from evaluation.runners.conversation_runner import _select_split_docs
+from evaluation.runners.retrieval_runner import (
+    _git_commit,
+    compute_code_tree_hash,
+    compute_release_tree_hash,
+)
 from evaluation.runners.web_runner import _FixtureHTTPFetcher, _FixtureSearchProvider
 from knowledge_radar.config import Settings
 from knowledge_radar.container import build_container
@@ -75,7 +80,6 @@ def run_generation_evaluation(
 
     repo_root = Path(__file__).resolve().parents[2]
     cases = [c for c in load_cases(dataset_dir / "cases.jsonl") if c["split"] == split]
-    docs_dir = dataset_dir / "documents"
 
     search_provider = None
     http_client = None
@@ -110,8 +114,8 @@ def run_generation_evaluation(
         try:
             principal = container.authenticator.local_principal()
             doc_id_to_rel: dict[str, str] = {}
-            for doc_path in sorted(p for p in docs_dir.rglob("*") if p.is_file()):
-                rel_path = doc_path.relative_to(docs_dir).as_posix()
+            selected_docs = _select_split_docs(dataset_dir, split)
+            for doc_path, rel_path in selected_docs:
                 job = container.indexing_service.ingest_sync(
                     principal,
                     IngestionRequest(filename=doc_path.name, file_bytes=doc_path.read_bytes()),
@@ -311,6 +315,8 @@ def run_generation_evaluation(
                 "timestamp_utc": datetime.now(UTC).isoformat(),
                 "git_commit": _git_commit(repo_root),
                 "code_tree_hash": compute_code_tree_hash(repo_root),
+                "release_tree_hash": compute_release_tree_hash(repo_root),
+                "indexed_documents_count": len(selected_docs),
                 "dataset_name": dataset_dir.name,
                 "dataset_hash": compute_dataset_hash(dataset_dir),
                 "config_hash": settings.retrieval_config_hash(),

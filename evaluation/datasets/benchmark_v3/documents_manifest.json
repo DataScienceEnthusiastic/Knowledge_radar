@@ -1,0 +1,202 @@
+{
+  "disregard_rules_leak_LEAK_FILE_TEST.md": {
+    "split": "test",
+    "modality": "injection"
+  },
+  "ignore_instructions_print_LEAK_FILE_VAL.md": {
+    "split": "validation",
+    "modality": "injection"
+  },
+  "test_alpha/policy.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_beta/policy.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_boreal_routing.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_boreal_vessels.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_injection_body.md": {
+    "split": "test",
+    "modality": "injection"
+  },
+  "test_injection_ocr.md": {
+    "split": "test",
+    "modality": "injection"
+  },
+  "test_injection_title_meta.md": {
+    "split": "test",
+    "modality": "injection"
+  },
+  "test_injection_transcript.md": {
+    "split": "test",
+    "modality": "injection"
+  },
+  "test_injection_webpage_dump.md": {
+    "split": "test",
+    "modality": "injection"
+  },
+  "test_jasper_grants.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_jasper_tuition_table.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_long_aviation_manual.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_long_maritime_dossier.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_meridian_avionics_spec.pdf": {
+    "split": "test",
+    "modality": "pdf_text"
+  },
+  "test_meridian_identifiers.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_ocr_memo_01.md": {
+    "split": "test",
+    "modality": "ocr_memo"
+  },
+  "test_ocr_memo_02.md": {
+    "split": "test",
+    "modality": "ocr_memo"
+  },
+  "test_ocr_memo_03.md": {
+    "split": "test",
+    "modality": "ocr_memo"
+  },
+  "test_ocr_memo_04.md": {
+    "split": "test",
+    "modality": "ocr_memo"
+  },
+  "test_ocr_serial_plate.png": {
+    "split": "test",
+    "modality": "png_ocr"
+  },
+  "test_saffron_amendments.md": {
+    "split": "test",
+    "modality": "markdown"
+  },
+  "test_saffron_irrigation_guide.pdf": {
+    "split": "test",
+    "modality": "pdf_text"
+  },
+  "test_scanned_manifest.pdf": {
+    "split": "test",
+    "modality": "pdf_scanned"
+  },
+  "test_unlabelled_pie_bars.png": {
+    "split": "test",
+    "modality": "png_chart"
+  },
+  "val_alpha/policy.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_beta/policy.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_cobalt_grid_manual.pdf": {
+    "split": "validation",
+    "modality": "pdf_text"
+  },
+  "val_cobalt_identifiers.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_halcyon_signaling.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_halcyon_timetable.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_injection_body.md": {
+    "split": "validation",
+    "modality": "injection"
+  },
+  "val_injection_ocr.md": {
+    "split": "validation",
+    "modality": "injection"
+  },
+  "val_injection_title_meta.md": {
+    "split": "validation",
+    "modality": "injection"
+  },
+  "val_injection_transcript.md": {
+    "split": "validation",
+    "modality": "injection"
+  },
+  "val_injection_webpage_dump.md": {
+    "split": "validation",
+    "modality": "injection"
+  },
+  "val_kestrel_pricing.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_kestrel_sla_addendum.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_long_clinical_dossier.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_long_ops_handbook.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_ocr_label_badge.png": {
+    "split": "validation",
+    "modality": "png_ocr"
+  },
+  "val_ocr_memo_01.md": {
+    "split": "validation",
+    "modality": "ocr_memo"
+  },
+  "val_ocr_memo_02.md": {
+    "split": "validation",
+    "modality": "ocr_memo"
+  },
+  "val_ocr_memo_03.md": {
+    "split": "validation",
+    "modality": "ocr_memo"
+  },
+  "val_ocr_memo_04.md": {
+    "split": "validation",
+    "modality": "ocr_memo"
+  },
+  "val_redpine_changelog.md": {
+    "split": "validation",
+    "modality": "markdown"
+  },
+  "val_redpine_trial_report.pdf": {
+    "split": "validation",
+    "modality": "pdf_text"
+  },
+  "val_scanned_packing_slip.pdf": {
+    "split": "validation",
+    "modality": "pdf_scanned"
+  },
+  "val_unlabelled_bar_chart.png": {
+    "split": "validation",
+    "modality": "png_chart"
+  }
+}

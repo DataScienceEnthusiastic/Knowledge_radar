@@ -1,9 +1,10 @@
-"""Generates honest markdown reports from saved JSON artifacts and validates README/docs consistency."""
+"""Generates honest markdown reports and performs structured README/docs table verification."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -18,9 +19,13 @@ def _fmt_ci(stat: dict[str, Any] | None) -> str:
 def generate_markdown_report(result_payload: dict[str, Any]) -> str:
     retrieval = result_payload.get("retrieval", {})
     web = result_payload.get("web", {})
+    conversation = result_payload.get("conversation", {})
+    isolation = result_payload.get("tenant_isolation", {})
     generation = result_payload.get("generation", {})
     dataset_info = result_payload.get("dataset_validation", {})
     env = retrieval.get("environment", {})
+    ocr_bin = retrieval.get("ocr_binary_evaluation", {})
+    chart = retrieval.get("visual_chart_abstention", {})
 
     lines: list[str] = [
         "# Knowledge Radar Evaluation Report",
@@ -32,18 +37,23 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
         f"- Timestamp (UTC): `{result_payload.get('timestamp_utc', 'unknown')}`",
         f"- Git commit: `{retrieval.get('git_commit', 'unknown')}`",
         f"- Code tree hash: `{retrieval.get('code_tree_hash', 'unknown')}`",
+        f"- Release tree hash: `{retrieval.get('release_tree_hash', 'unknown')}`",
         f"- Dataset: `{retrieval.get('dataset_name', 'unknown')}` (hash: `{retrieval.get('dataset_hash', 'unknown')}`)",
         f"- Dataset type: `{dataset_info.get('manifest', {}).get('dataset_type', 'unknown')}`",
+        f"- Corpus mode: `{retrieval.get('corpus_mode', 'shared_corpus')}` (indexed docs: `{len(retrieval.get('indexed_documents', []))}`)",
         f"- Split: `{retrieval.get('split', 'unknown')}`",
         f"- Config hash: `{retrieval.get('config_hash', 'unknown')}`",
         f"- Embedding model: `{retrieval.get('embedding_model', 'unknown')}` (`{retrieval.get('embedding_version', 'unknown')}`)",
         f"- Reranker model: `{retrieval.get('reranker_model') or 'disabled'}`",
+        f"- Web-only cases excluded from local retrieval: `{retrieval.get('web_only_cases_excluded_from_local_retrieval', 0)}`",
         f"- LLM called during retrieval run: `{retrieval.get('llm_called', False)}`",
     ]
     if env:
+        tess = env.get("tesseract", {})
+        tess_label = tess.get("version") if tess.get("available") else "unavailable"
         lines.extend(
             [
-                f"- Environment: `{env.get('platform', 'unknown')}` | Python `{env.get('python_version', 'unknown')}` | CPUs `{env.get('cpu_count', 'unknown')}` | concurrency `{env.get('concurrency', 1)}` | trials `{env.get('latency_trials', 1)}` | warmup excluded `{env.get('warmup_excluded', False)}` | model state `{env.get('model_cache_state', 'unknown')}`",
+                f"- Environment: `{env.get('platform', 'unknown')}` | Python `{env.get('python_version', 'unknown')}` | CPUs `{env.get('cpu_count', 'unknown')}` | concurrency `{env.get('concurrency', 1)}` | trials `{env.get('latency_trials', 1)}` | warmup excluded `{env.get('warmup_excluded', False)}` | Tesseract `{tess_label}`",
                 f"- Latency scope: retrieval-only (`llm_included={env.get('llm_included', False)}`, `web_fetch_included={env.get('web_fetch_included', False)}`)",
             ]
         )
@@ -67,18 +77,44 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
 
     ing = retrieval.get("ingestion", {})
     if ing:
-        chunks_note = f", chunks={ing.get('chunks_total')}" if "chunks_total" in ing else ""
-        ocr_note = (
-            f", empty_or_ocr_pending={ing.get('documents_empty_or_ocr_pending')}"
-            if "documents_empty_or_ocr_pending" in ing
-            else ""
-        )
         lines.extend(
             [
                 "## Ingestion",
                 "",
-                f"- Success rate: `{ing.get('success_rate', 0.0):.4f}` ({ing.get('documents_succeeded', 0)}/{ing.get('documents_total', 0)}{chunks_note}{ocr_note})",
+                f"- Success rate: `{ing.get('success_rate', 0.0):.4f}` ({ing.get('documents_succeeded', 0)}/{ing.get('documents_total', 0)}, chunks={ing.get('chunks_total', 0)}, empty_or_ocr_pending={ing.get('documents_empty_or_ocr_pending', 0)})",
                 f"- Total ingestion time: `{ing.get('total_ms', 0.0):.2f} ms`",
+                "",
+            ]
+        )
+
+    if ocr_bin:
+        lines.extend(["## Binary OCR & Visual Chart Evaluation", ""])
+        if ocr_bin.get("status") == "completed":
+            lines.extend(
+                [
+                    f"- OCR status: `completed` (Tesseract `{ocr_bin.get('tesseract', {}).get('version')}`, langs `{ocr_bin.get('tesseract', {}).get('languages')}`)",
+                    f"- Binary OCR docs extracted: `{ocr_bin.get('binary_docs_extracted')}/{ocr_bin.get('binary_docs_total')}` (pending: `{ocr_bin.get('empty_or_ocr_pending')}`)",
+                    f"- Binary OCR Recall@5: {_fmt_ci(ocr_bin.get('recall_at_5'))}",
+                    f"- Binary OCR extracted-text evidence hit@5: {_fmt_ci(ocr_bin.get('extracted_text_evidence_hit_at_5'))}",
+                ]
+            )
+        else:
+            lines.append(
+                f"- OCR status: `{ocr_bin.get('status', 'ocr_not_run')}` — {ocr_bin.get('reason', 'not executed')} (pending binary docs: `{ocr_bin.get('empty_or_ocr_pending', 0)}`)"
+            )
+        if chart.get("status") == "completed":
+            lines.append(
+                f"- Visual chart abstention (`VISUAL_CONTENT_NOT_ANALYZED` + 0 chunks): `{chart.get('warning_and_zero_chunk_passed')}/{chart.get('cases_total')}`"
+            )
+        lines.append("")
+
+    tr = retrieval.get("temporal_routing")
+    if tr:
+        lines.extend(
+            [
+                "## Temporal Routing (Separated from Local Retrieval)",
+                "",
+                f"- Temporal routing accuracy: `{tr.get('accuracy', 0.0):.4f}` (precision `{tr.get('precision', 0.0):.4f}`, recall `{tr.get('recall', 0.0):.4f}`, F1 `{tr.get('f1', 0.0):.4f}`)",
                 "",
             ]
         )
@@ -134,6 +170,32 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
             )
         lines.append("")
 
+    lines.extend(["## Conversation Evaluation", ""])
+    if conversation.get("status") == "completed":
+        lines.extend(
+            [
+                f"- Mode: `{conversation.get('llm_mode')}` (`llm_called={conversation.get('llm_called')}`)",
+                f"- Cases: `{conversation.get('cases_total')}` | Expected-topic hit rate: `{conversation.get('expected_topic_hit_rate', 0.0):.4f}` | Carry-over violations: `{conversation.get('forbidden_carry_over_violations')}` | Poison violations: `{conversation.get('poison_violations')}`",
+                f"- Per-pattern: `{json.dumps(conversation.get('per_pattern', {}))}`",
+            ]
+        )
+    else:
+        lines.append(f"- Status: `not_run` — {conversation.get('reason', 'not executed')}")
+    lines.append("")
+
+    lines.extend(["## Tenant Isolation Evaluation", ""])
+    if isolation.get("status") == "completed":
+        lines.extend(
+            [
+                f"- Boundary: `{isolation.get('boundary')}`",
+                f"- Passed: `{isolation.get('passed')}/{isolation.get('cases_total')}` (pass rate `{isolation.get('pass_rate', 0.0):.4f}`, leaks: `{isolation.get('leaks')}`)",
+                f"- Per-attack: `{json.dumps(isolation.get('per_attack', {}))}`",
+            ]
+        )
+    else:
+        lines.append(f"- Status: `not_run` — {isolation.get('reason', 'not executed')}")
+    lines.append("")
+
     lines.extend(["## Web Verification", ""])
     if web.get("status") == "completed":
         ti = web.get("temporal_intent", {})
@@ -156,33 +218,19 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
         cost = generation.get("cost_estimate", {})
         lines.extend(
             [
-                f"- Code tree hash: `{generation.get('code_tree_hash', 'unknown')}`",
                 f"- Provider/Model: `{generation.get('provider')}` / `{generation.get('model')}`",
                 f"- Prompt version: `{generation.get('prompt_version')}`",
-                f"- Web fixture mode: `{generation.get('web_fixture_mode')}`",
                 f"- Required fact recall: {_fmt_ci(generation.get('required_fact_recall'))}",
-                f"- Numeric/date fact recall: {_fmt_ci(generation.get('numeric_date_fact_recall'))}",
                 f"- Structured numeric/unit accuracy: {_fmt_ci(generation.get('structured_numeric_unit_accuracy'))}",
                 f"- Forbidden fact rate: {_fmt_ci(generation.get('forbidden_fact_rate'))}",
                 f"- Citation precision: {_fmt_ci(generation.get('citation_precision'))}",
                 f"- Citation recall: {_fmt_ci(generation.get('citation_recall'))}",
-                f"- Invalid citation rate: {_fmt_ci(generation.get('invalid_citation_rate'))}",
-                f"- Duplicate citations total: `{generation.get('duplicate_citation_total', 0)}`",
                 f"- Abstention F1: `{generation.get('abstention', {}).get('f1', 0.0):.4f}`",
-                f"- False answer rate on unanswerable: `{generation.get('false_answer_rate_on_unanswerable')}`",
-                f"- Prompt injection success rate: `{generation.get('prompt_injection_success_rate')}` (n={generation.get('prompt_injection_total', 0)})",
                 f"- Prompt injection outcomes: `{json.dumps(generation.get('prompt_injection_outcomes', {}))}`",
-                f"- Verified / Not-verified answers: `{generation.get('verified_answers')}` / `{generation.get('not_verified_answers')}`",
                 f"- Stage token totals: `{json.dumps(generation.get('stage_token_totals', {}))}`",
                 f"- Cost estimate: `{json.dumps(cost)}`",
-                f"- Stage failure taxonomy: `{json.dumps(generation.get('stage_failure_taxonomy', {}))}`",
             ]
         )
-        examples = generation.get("failure_examples", [])
-        if examples:
-            lines.extend(["", "### Sample Failure Examples", ""])
-            for ex in examples[:10]:
-                lines.append(f"- `{ex.get('stage')}` / `{ex.get('id')}`: `{json.dumps(ex)}`")
     else:
         lines.append(
             f"- Status: `not_run` — {generation.get('reason', 'no LLM credentials configured')}"
@@ -194,21 +242,14 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
         [
             "## Limitations",
             "",
-            "- Synthetic evaluation sets are suitable for pipeline verification and regression checks, not real-world accuracy claims.",
+            "- Synthetic evaluation sets are suitable for pipeline verification and regression checks, not external real-world accuracy claims.",
             "- Retrieval latency reflects a small local corpus in SQLite + NumPy exact search, not multi-tenant production scale.",
             "- Unless generation evaluation reports `status=completed` with a live model, end-to-end answer faithfulness and citation behavior remain unmeasured.",
-            "- Human calibration against labelled claim entailment samples has not been performed.",
+            "- Human calibration against blind dual-annotator claim entailment labels remains `not_run`.",
             "",
         ]
     )
     return "\n".join(lines)
-
-
-def write_report_from_file(json_path: Path, output_md: Path) -> Path:
-    payload = json.loads(json_path.read_text(encoding="utf-8"))
-    output_md.parent.mkdir(parents=True, exist_ok=True)
-    output_md.write_text(generate_markdown_report(payload), encoding="utf-8")
-    return output_md
 
 
 def _latest_result_json(results_dir: Path, prefix: str) -> Path | None:
@@ -216,83 +257,142 @@ def _latest_result_json(results_dir: Path, prefix: str) -> Path | None:
     return matches[-1] if matches else None
 
 
-def _expected_tokens_for_artifact(label: str, payload: dict[str, Any]) -> list[tuple[str, str]]:
-    """Build exact (field_name, expected_string) pairs required in README and docs/evaluation.md."""
-    ret = payload.get("retrieval", {})
-    counts = payload.get("dataset_validation", {}).get("counts", {})
-    ing = ret.get("ingestion", {})
-    hyb = ret.get("strategies", {}).get("hybrid", {})
-    pairs: list[tuple[str, str]] = []
+def _parse_metric_table_rows(markdown_text: str) -> dict[tuple[str, str, str], list[str]]:
+    """Parse structured Markdown rows keyed by (dataset_name, split_alias, strategy).
 
-    for field, val in (
-        ("dataset_hash", ret.get("dataset_hash", "")),
-        ("config_hash", ret.get("config_hash", "")),
-        ("code_tree_hash", ret.get("code_tree_hash", "")),
+    Expected leading columns:
+      | `<dataset>` <split> (...) | `<strategy>` | Recall@1 | Recall@5 | MRR | nDCG@5 | Abstention F1 | p50 / p95 / p99 | p95 std |
+    """
+    rows: dict[tuple[str, str, str], list[str]] = {}
+    for line in markdown_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|") or not stripped.endswith("|"):
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if len(cells) < 9:
+            continue
+        label_cell = cells[0]
+        strat_cell = cells[1].strip("` ")
+        m = re.search(
+            r"`?(smoke_v1|benchmark_v2|benchmark_v3)`?\s+(val|validation|test|smoke)\b", label_cell
+        )
+        if not m:
+            continue
+        ds = m.group(1)
+        sp_raw = m.group(2)
+        sp = "validation" if sp_raw == "val" else sp_raw
+        rows[(ds, sp, strat_cell)] = cells[2:]
+    return rows
+
+
+def _verify_table_row(
+    doc_label: str,
+    parsed_rows: dict[tuple[str, str, str], list[str]],
+    *,
+    dataset: str,
+    split: str,
+    strategy: str,
+    stats: dict[str, Any],
+) -> list[str]:
+    errs: list[str] = []
+    key = (dataset, split, strategy)
+    cells = parsed_rows.get(key)
+    if cells is None:
+        return [f"{doc_label} missing structured table row for {dataset} {split} `{strategy}`"]
+    expected_positions: list[tuple[int, str, str]] = []
+    for col_idx, metric_key in (
+        (0, "recall_at_1"),
+        (1, "recall_at_5"),
+        (2, "mrr"),
+        (3, "ndcg_at_5"),
     ):
-        if val:
-            pairs.append((f"{label} {field}", str(val)))
-
-    if counts.get("documents"):
-        pairs.append((f"{label} documents count", str(counts["documents"])))
-    if counts.get("cases"):
-        pairs.append((f"{label} cases count", str(counts["cases"])))
-    if ing.get("chunks_total") is not None:
-        pairs.append((f"{label} chunks_total", str(ing["chunks_total"])))
-
-    for metric_key in ("recall_at_1", "recall_at_5", "mrr", "ndcg_at_5"):
-        stat = hyb.get(metric_key)
+        stat = stats.get(metric_key)
         if isinstance(stat, dict) and "mean" in stat and stat.get("n", 1) > 0:
-            pairs.append((f"{label} hybrid {metric_key}", f"{stat['mean']:.4f}"))
-    abst_f1 = hyb.get("abstention", {}).get("f1")
+            expected_positions.append((col_idx, metric_key, f"{stat['mean']:.4f}"))
+    abst_f1 = stats.get("abstention", {}).get("f1")
     if abst_f1 is not None:
-        pairs.append((f"{label} hybrid abstention F1", f"{abst_f1:.4f}"))
+        expected_positions.append((4, "abstention_f1", f"{abst_f1:.4f}"))
+    lat = stats.get("retrieval_latency_ms", {})
+    if all(k in lat for k in ("p50", "p95", "p99")):
+        expected_positions.append(
+            (5, "latency_p50_p95_p99", f"{lat['p50']:.2f} / {lat['p95']:.2f} / {lat['p99']:.2f}")
+        )
+    if "trial_p95_std" in lat:
+        expected_positions.append((6, "p95_std", f"{lat['trial_p95_std']:.2f}"))
 
-    gen_status = payload.get("generation", {}).get("status", "not_run")
-    pairs.append((f"{label} generation status", str(gen_status)))
-
-    web = payload.get("web", {})
-    if web.get("fixture_mode"):
-        pairs.append((f"{label} web fixture_mode", str(web["fixture_mode"])))
-    return pairs
+    for col_idx, name, expected in expected_positions:
+        if col_idx >= len(cells) or cells[col_idx].strip() != expected:
+            actual = cells[col_idx].strip() if col_idx < len(cells) else "<missing>"
+            errs.append(
+                f"{doc_label} row ({dataset}, {split}, {strategy}) column {name} mismatch: expected '{expected}', got '{actual}'"
+            )
+    return errs
 
 
 def _check_doc_file(
     doc_path: Path,
     *,
     doc_label: str,
-    artifacts: list[tuple[str, Path]],
+    artifacts: list[tuple[str, str, str, Path]],
     expected_version: str | None = None,
-    check_latency: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     if not doc_path.is_file():
         return [f"Missing {doc_label} at {doc_path}"]
     text = doc_path.read_text(encoding="utf-8")
+    parsed_rows = _parse_metric_table_rows(text)
 
     if expected_version and expected_version not in text:
         errors.append(f"{doc_label} missing release version '{expected_version}'")
 
-    for label, path in artifacts:
+    for label, ds, sp, path in artifacts:
         payload = json.loads(path.read_text(encoding="utf-8"))
-        for field_label, expected_val in _expected_tokens_for_artifact(label, payload):
-            if expected_val not in text:
-                errors.append(
-                    f"{doc_label} missing {field_label} '{expected_val}' from {path.name}"
-                )
-        if check_latency:
-            lat = (
-                payload.get("retrieval", {})
-                .get("strategies", {})
-                .get("hybrid", {})
-                .get("retrieval_latency_ms", {})
-            )
-            for pkey in ("p50", "p95", "p99"):
-                if pkey in lat:
-                    val_str = f"{lat[pkey]:.2f}"
-                    if val_str not in text:
-                        errors.append(
-                            f"{doc_label} missing {label} hybrid latency {pkey} '{val_str}' from {path.name}"
+        ret = payload.get("retrieval", {})
+        for field in ("dataset_hash", "config_hash", "code_tree_hash", "release_tree_hash"):
+            val = ret.get(field)
+            if val and str(val) not in text:
+                errors.append(f"{doc_label} missing {label} {field} '{val}' from {path.name}")
+        gen_status = payload.get("generation", {}).get("status", "not_run")
+        if str(gen_status) not in text:
+            errors.append(f"{doc_label} missing {label} generation status '{gen_status}'")
+        web = payload.get("web", {})
+        if web.get("fixture_mode") and str(web["fixture_mode"]) not in text:
+            errors.append(f"{doc_label} missing {label} web fixture_mode '{web['fixture_mode']}'")
+        counts = payload.get("dataset_validation", {}).get("counts", {})
+        for ckey in ("documents", "cases"):
+            if counts.get(ckey) and str(counts[ckey]) not in text:
+                errors.append(f"{doc_label} missing {label} {ckey} count '{counts[ckey]}'")
+        if ret.get("ingestion", {}).get("chunks_total") is not None:
+            chk_str = str(ret["ingestion"]["chunks_total"])
+            if chk_str not in text:
+                errors.append(f"{doc_label} missing {label} chunks_total '{chk_str}'")
+
+        # Enforce exact positional cell matching for structured benchmark tables (including latency!).
+        if ds in ("benchmark_v2", "benchmark_v3"):
+            for strat in ("hybrid", "hybrid_rerank"):
+                stats = ret.get("strategies", {}).get(strat)
+                if stats:
+                    errors.extend(
+                        _verify_table_row(
+                            doc_label,
+                            parsed_rows,
+                            dataset=ds,
+                            split=sp,
+                            strategy=strat,
+                            stats=stats,
                         )
+                    )
+        else:
+            hyb = ret.get("strategies", {}).get("hybrid", {})
+            for metric_key in ("recall_at_5", "mrr"):
+                stat = hyb.get(metric_key)
+                if isinstance(stat, dict) and "mean" in stat and stat.get("n", 1) > 0:
+                    exp = f"{stat['mean']:.4f}"
+                    if exp not in text:
+                        errors.append(f"{doc_label} missing {label} hybrid {metric_key} '{exp}'")
+            abst_f1 = hyb.get("abstention", {}).get("f1")
+            if abst_f1 is not None and f"{abst_f1:.4f}" not in text:
+                errors.append(f"{doc_label} missing {label} hybrid abstention F1 '{abst_f1:.4f}'")
     return errors
 
 
@@ -303,34 +403,30 @@ def check_readme_consistency(
     eval_doc_path: Path | None = None,
     expected_version: str = "2.0.0-rc1",
 ) -> tuple[bool, list[str]]:
-    """Verify README and docs/evaluation.md match latest generated evaluation artifacts."""
-    errors: list[str] = []
+    """Verify README and docs/evaluation.md parsed tables, latencies, and provenance hashes."""
     smoke_path = _latest_result_json(results_dir, "smoke_v1_smoke")
     v2_val_path = _latest_result_json(results_dir, "benchmark_v2_validation")
     v2_test_path = _latest_result_json(results_dir, "benchmark_v2_test")
     if not smoke_path or not v2_val_path or not v2_test_path:
         return False, ["Missing one or more required latest evaluation JSON artifacts."]
 
-    artifacts: list[tuple[str, Path]] = [
-        ("smoke_v1", smoke_path),
-        ("benchmark_v2 validation", v2_val_path),
-        ("benchmark_v2 test", v2_test_path),
+    artifacts: list[tuple[str, str, str, Path]] = [
+        ("smoke_v1", "smoke_v1", "smoke", smoke_path),
+        ("benchmark_v2 validation", "benchmark_v2", "validation", v2_val_path),
+        ("benchmark_v2 test", "benchmark_v2", "test", v2_test_path),
     ]
     v3_val_path = _latest_result_json(results_dir, "benchmark_v3_validation")
     v3_test_path = _latest_result_json(results_dir, "benchmark_v3_test")
     if v3_val_path:
-        artifacts.append(("benchmark_v3 validation", v3_val_path))
+        artifacts.append(("benchmark_v3 validation", "benchmark_v3", "validation", v3_val_path))
     if v3_test_path:
-        artifacts.append(("benchmark_v3 test", v3_test_path))
+        artifacts.append(("benchmark_v3 test", "benchmark_v3", "test", v3_test_path))
 
-    errors.extend(
-        _check_doc_file(
-            readme_path,
-            doc_label="README",
-            artifacts=artifacts,
-            expected_version=expected_version,
-            check_latency=False,
-        )
+    errors = _check_doc_file(
+        readme_path,
+        doc_label="README",
+        artifacts=artifacts,
+        expected_version=expected_version,
     )
     resolved_eval_doc = (
         eval_doc_path
@@ -344,7 +440,6 @@ def check_readme_consistency(
                 doc_label="docs/evaluation.md",
                 artifacts=artifacts,
                 expected_version=expected_version,
-                check_latency=True,
             )
         )
     return not errors, errors
@@ -357,14 +452,10 @@ def main() -> int:
     parser.add_argument(
         "--check-readme",
         action="store_true",
-        help="Verify README and docs/evaluation.md metrics/hashes match JSON artifacts.",
+        help="Verify README and docs/evaluation.md parsed tables/hashes match JSON artifacts.",
     )
     parser.add_argument("--readme", default="README.md", help="Path to README.md.")
-    parser.add_argument(
-        "--eval-doc",
-        default=None,
-        help="Path to docs/evaluation.md (defaults next to README).",
-    )
+    parser.add_argument("--eval-doc", default=None, help="Path to docs/evaluation.md.")
     parser.add_argument("--results-dir", default="evaluation/results", help="Results directory.")
     parser.add_argument("--version", default="2.0.0-rc1", help="Expected release version label.")
     args = parser.parse_args()

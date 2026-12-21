@@ -46,8 +46,8 @@ To restore into a fresh container or data directory:
   ```bash
   uv export --frozen --no-dev --extra ui --format requirements-txt > release-requirements.txt
   ```
-- **Model checksum verification:** FastEmbed downloads are cached at `KR_EMBEDDING_CACHE_DIR`. Operators can pin expected SHA-256 digests via `KR_EMBEDDING_CHECKSUMS_JSON` (e.g., `'{"model.onnx":"<64-hex-sha256>"}'`). Loading fails closed with `DependencyUnavailableError` and does not cache the model object if verification fails.
-- **Docker base images:** `Dockerfile` pins `python:3.11-slim` and `ghcr.io/astral-sh/uv:0.12.13` by tag rather than registry digest. Digest pinning is deferred until automated digest refresh (e.g., Dependabot/Renovate) is enabled; CI rebuilds and smoke-tests the container on every push.
+- **Model checksum verification:** FastEmbed downloads are cached at `KR_EMBEDDING_CACHE_DIR`. Operators can pin expected SHA-256 digests via `KR_EMBEDDING_CHECKSUMS_JSON` (e.g., `'{"model.onnx":"<64-hex-sha256>"}'`). Loading fails closed with `DependencyUnavailableError` and does not cache the model object if verification fails. By default, checksums are optional so fresh local clones can download the upstream model once; production deployments requiring strict supply-chain pinning must populate `KR_EMBEDDING_CHECKSUMS_JSON`.
+- **Docker base images:** `Dockerfile` pins `python:3.11-slim` and `ghcr.io/astral-sh/uv:0.12.13` by tag rather than registry digest. Accepted risk owner: repository maintainers; rationale: digest pinning without automated Dependabot/Renovate refresh causes stale unpatched OS base layers. CI rebuilds and smoke-tests the container on every push and exports `release-requirements.txt` as a build artifact.
 
 ## Structured Observability
 

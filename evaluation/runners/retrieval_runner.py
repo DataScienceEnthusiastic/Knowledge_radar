@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
 import os
 import platform
 import shutil
@@ -33,33 +35,13 @@ from knowledge_radar.ingestion.chunking import TokenCounter
 from knowledge_radar.ingestion.service import IngestionRequest
 from knowledge_radar.retrieval.embeddings import EmbeddingProvider
 from knowledge_radar.retrieval.reranker import RerankerProvider
+from knowledge_radar.web.verification import classify_temporal_intent
 
 EVAL_TENANT_PRINCIPAL_ID = "eval-runner"
 EVAL_TENANT_ID = "eval-tenant"
 
 
-def compute_code_tree_hash(repo_root: Path) -> str:
-    """Hash executable code and lockfile state while excluding docs and evaluation outputs."""
-    candidates: list[Path] = []
-    for single_rel in (
-        "pyproject.toml",
-        "uv.lock",
-        "evaluation/metrics.py",
-        "evaluation/report.py",
-    ):
-        path = repo_root / single_rel
-        if path.is_file():
-            candidates.append(path)
-    validate_path = repo_root / "evaluation/datasets/validate.py"
-    if validate_path.is_file():
-        candidates.append(validate_path)
-    for folder_rel in ("src", "scripts", "evaluation/runners"):
-        folder = repo_root / folder_rel
-        if folder.is_dir():
-            candidates.extend(
-                p for p in folder.rglob("*.py") if p.is_file() and "__pycache__" not in p.parts
-            )
-
+def _hash_files(repo_root: Path, candidates: list[Path]) -> str:
     hasher = hashlib.sha256()
     for path in sorted(set(candidates), key=lambda p: p.relative_to(repo_root).as_posix()):
         rel = path.relative_to(repo_root).as_posix()
@@ -69,6 +51,70 @@ def compute_code_tree_hash(repo_root: Path) -> str:
         hasher.update(raw)
         hasher.update(b"\x00")
     return hasher.hexdigest()[:16]
+
+
+def _code_tree_files(repo_root: Path) -> list[Path]:
+    candidates: list[Path] = []
+    for single_rel in (
+        "pyproject.toml",
+        "uv.lock",
+        "evaluation/metrics.py",
+        "evaluation/report.py",
+        "evaluation/datasets/validate.py",
+    ):
+        path = repo_root / single_rel
+        if path.is_file():
+            candidates.append(path)
+    for folder_rel in ("src", "scripts", "evaluation/runners"):
+        folder = repo_root / folder_rel
+        if folder.is_dir():
+            candidates.extend(
+                p for p in folder.rglob("*.py") if p.is_file() and "__pycache__" not in p.parts
+            )
+    return candidates
+
+
+def compute_code_tree_hash(repo_root: Path) -> str:
+    """Hash executable code and lockfile state while excluding docs and evaluation outputs."""
+    return _hash_files(repo_root, _code_tree_files(repo_root))
+
+
+def compute_release_tree_hash(repo_root: Path) -> str:
+    """Hash code tree plus container, CI workflow, and env-template release inputs."""
+    files = _code_tree_files(repo_root)
+    for extra_rel in ("Dockerfile", ".github/workflows/ci.yml", ".env.example"):
+        path = repo_root / extra_rel
+        if path.is_file():
+            files.append(path)
+    return _hash_files(repo_root, files)
+
+
+def _detect_tesseract() -> dict[str, Any]:
+    binary = shutil.which("tesseract")
+    if not binary:
+        return {"available": False, "version": None, "languages": []}
+    version_str: str | None = None
+    langs: list[str] = []
+    try:
+        v_proc = subprocess.run(  # noqa: S603
+            [binary, "--version"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if v_proc.returncode == 0 and v_proc.stdout.strip():
+            version_str = v_proc.stdout.splitlines()[0].strip()
+        l_proc = subprocess.run(  # noqa: S603
+            [binary, "--list-langs"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if l_proc.returncode == 0:
+            langs = [ln.strip() for ln in l_proc.stdout.splitlines()[1:] if ln.strip()]
+    except OSError:
+        return {"available": False, "version": None, "languages": []}
+    return {"available": True, "version": version_str, "languages": langs}
 
 
 def _git_commit(repo_root: Path) -> str:
@@ -86,6 +132,29 @@ def _git_commit(repo_root: Path) -> str:
         return proc.stdout.strip() if proc.returncode == 0 else "unknown"
     except OSError:
         return "unknown"
+
+
+def _select_documents_for_split(
+    dataset_dir: Path, split: str
+) -> tuple[str, list[tuple[Path, str, dict[str, str]]]]:
+    manifest_path = dataset_dir / "manifest.json"
+    manifest = (
+        json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    )
+    corpus_mode = str(manifest.get("corpus_mode", "shared_corpus"))
+    docs_dir = dataset_dir / "documents"
+    all_files = sorted(p for p in docs_dir.rglob("*") if p.is_file())
+    if corpus_mode != "split_specific":
+        return corpus_mode, [(p, p.relative_to(docs_dir).as_posix(), {}) for p in all_files]
+    dm_path = dataset_dir / str(manifest.get("documents_manifest") or "documents_manifest.json")
+    docs_manifest = json.loads(dm_path.read_text(encoding="utf-8"))
+    selected: list[tuple[Path, str, dict[str, str]]] = []
+    for path in all_files:
+        rel = path.relative_to(docs_dir).as_posix()
+        meta = docs_manifest.get(rel, {})
+        if meta.get("split") == split:
+            selected.append((path, rel, meta))
+    return corpus_mode, selected
 
 
 def _chunk_matches_evidence(
@@ -122,13 +191,15 @@ def run_retrieval_evaluation(
     token_counter: TokenCounter | None = None,
     latency_trials: int = 3,
 ) -> dict[str, Any]:
-    """Index dataset documents through production IngestionService and evaluate HybridRetriever."""
+    """Index split-appropriate documents through IngestionService and evaluate HybridRetriever."""
     repo_root = Path(__file__).resolve().parents[2]
     cases = [c for c in load_cases(dataset_dir / "cases.jsonl") if c["split"] == split]
-    docs_dir = dataset_dir / "documents"
+    corpus_mode, selected_docs = _select_documents_for_split(dataset_dir, split)
     active_strategies = strategies or ["bm25", "dense", "hybrid"]
     dataset_hash = compute_dataset_hash(dataset_dir)
     code_tree_hash = compute_code_tree_hash(repo_root)
+    release_tree_hash = compute_release_tree_hash(repo_root)
+    tesseract_info = _detect_tesseract()
     trials = max(1, latency_trials)
 
     with tempfile.TemporaryDirectory(prefix="kr_eval_") as tmp_dir:
@@ -150,17 +221,24 @@ def run_retrieval_evaluation(
 
             t_ingest_0 = time.perf_counter()
             ingested_ok = 0
-            ingested_total = 0
+            ingested_total = len(selected_docs)
             empty_or_ocr_pending = 0
+            ocr_binary_docs_total = 0
+            ocr_binary_docs_extracted = 0
             doc_id_to_rel: dict[str, str] = {}
-            for doc_path in sorted(p for p in docs_dir.rglob("*") if p.is_file()):
-                ingested_total += 1
-                rel_path = doc_path.relative_to(docs_dir).as_posix()
+            doc_warnings_by_rel: dict[str, list[str]] = {}
+            doc_chunks_by_rel: dict[str, int] = {}
+
+            for doc_path, rel_path, meta in selected_docs:
+                modality = meta.get("modality", "")
+                if modality in ("pdf_scanned", "png_ocr"):
+                    ocr_binary_docs_total += 1
                 raw_bytes = doc_path.read_bytes()
                 job = container.indexing_service.ingest_sync(
                     principal,
                     IngestionRequest(filename=doc_path.name, file_bytes=raw_bytes),
                 )
+                doc_warnings_by_rel[rel_path] = [w.code for w in job.warnings]
                 if job.status.value == "succeeded":
                     ingested_ok += 1
                     if job.document_id:
@@ -168,12 +246,42 @@ def run_retrieval_evaluation(
                         doc_rec = container.document_repo.get_document(
                             principal.tenant_id, job.document_id
                         )
-                        if doc_rec is not None and doc_rec.chunk_count == 0:
+                        chunk_cnt = doc_rec.chunk_count if doc_rec is not None else 0
+                        doc_chunks_by_rel[rel_path] = chunk_cnt
+                        if chunk_cnt == 0:
                             empty_or_ocr_pending += 1
+                        elif modality in ("pdf_scanned", "png_ocr"):
+                            ocr_binary_docs_extracted += 1
             ingest_elapsed_ms = round((time.perf_counter() - t_ingest_0) * 1000.0, 2)
 
-            retrieval_cases = [c for c in cases if c.get("category") != "security_injection"]
-            # Warm index and embedding model once so measured latency excludes cold-start setup.
+            # Separate temporal routing and web-only questions from local retrieval scoring.
+            temporal_preds: list[bool] = []
+            temporal_labels: list[bool] = []
+            web_only_excluded = 0
+            retrieval_cases: list[dict[str, Any]] = []
+            ocr_binary_cases: list[dict[str, Any]] = []
+            visual_chart_cases: list[dict[str, Any]] = []
+
+            for c in cases:
+                cat = c.get("category")
+                if cat == "security_injection":
+                    continue
+                if cat == "visual_chart":
+                    visual_chart_cases.append(c)
+                    continue
+                if cat == "ocr_binary":
+                    ocr_binary_cases.append(c)
+                    if not tesseract_info["available"]:
+                        continue
+                if c.get("temporal") or "requires_web" in c:
+                    dec = asyncio.run(classify_temporal_intent(c["query"], reference_year=2026))
+                    temporal_preds.append(dec.should_search_web)
+                    temporal_labels.append(bool(c.get("requires_web", c.get("temporal", False))))
+                    if c.get("answerable_from_local") is False:
+                        web_only_excluded += 1
+                        continue
+                retrieval_cases.append(c)
+
             if retrieval_cases:
                 container.retriever.retrieve(
                     tenant_id=principal.tenant_id,
@@ -226,7 +334,6 @@ def run_retrieval_evaluation(
                         if use_rerank:
                             rerank_lat_ms.append(out.rerank_latency_ms)
 
-                        # Compute deterministic quality metrics once on the first pass.
                         if trial_idx > 0:
                             continue
 
@@ -256,7 +363,9 @@ def run_retrieval_evaluation(
                             )
                             for e in out.evidence
                         ]
-                        expected_sources: list[str] = list(case.get("relevant_sources", []))
+                        expected_sources: list[str] = list(
+                            case.get("local_relevant_sources", case.get("relevant_sources", []))
+                        )
                         expected_subs: list[str] = list(
                             case.get("relevant_evidence_substrings", [])
                         )
@@ -350,6 +459,88 @@ def run_retrieval_evaluation(
                     "failures_sample": failures[:10],
                 }
 
+            # Evaluate binary OCR extraction explicitly separately from OCR-noisy Markdown.
+            ocr_binary_report: dict[str, Any]
+            if not ocr_binary_cases:
+                ocr_binary_report = {"status": "not_applicable", "cases_total": 0}
+            elif not tesseract_info["available"]:
+                ocr_binary_report = {
+                    "status": "ocr_not_run",
+                    "reason": "Tesseract OCR binary is not installed on this host.",
+                    "tesseract": tesseract_info,
+                    "binary_docs_total": ocr_binary_docs_total,
+                    "binary_docs_extracted": ocr_binary_docs_extracted,
+                    "empty_or_ocr_pending": ocr_binary_docs_total - ocr_binary_docs_extracted,
+                    "cases_total": len(ocr_binary_cases),
+                }
+            else:
+                ocr_r5: list[float] = []
+                ocr_chunk_hit: list[float] = []
+                for c in ocr_binary_cases:
+                    out = container.retriever.retrieve(
+                        tenant_id=principal.tenant_id,
+                        query=c["query"],
+                        strategy="hybrid",
+                        top_k=5,
+                        apply_threshold=True,
+                        apply_diversity=True,
+                    )
+                    ret_srcs = [
+                        _resolve_doc_key(
+                            e.document_id,
+                            e.provenance.original_filename,
+                            e.provenance.source_label,
+                            doc_id_to_rel,
+                        )
+                        for e in out.evidence
+                    ]
+                    exp_srcs = list(c.get("relevant_sources", []))
+                    exp_subs = list(c.get("relevant_evidence_substrings", []))
+                    ocr_r5.append(recall_at_k(ret_srcs, exp_srcs, 5))
+                    ocr_chunk_hit.append(
+                        1.0
+                        if any(
+                            _chunk_matches_evidence(
+                                _resolve_doc_key(
+                                    e.document_id,
+                                    e.provenance.original_filename,
+                                    e.provenance.source_label,
+                                    doc_id_to_rel,
+                                ),
+                                e.text,
+                                exp_srcs,
+                                exp_subs,
+                            )
+                            for e in out.evidence[:5]
+                        )
+                        else 0.0
+                    )
+                ocr_binary_report = {
+                    "status": "completed",
+                    "tesseract": tesseract_info,
+                    "binary_docs_total": ocr_binary_docs_total,
+                    "binary_docs_extracted": ocr_binary_docs_extracted,
+                    "empty_or_ocr_pending": ocr_binary_docs_total - ocr_binary_docs_extracted,
+                    "cases_total": len(ocr_binary_cases),
+                    "recall_at_5": bootstrap_ci(ocr_r5),
+                    "extracted_text_evidence_hit_at_5": bootstrap_ci(ocr_chunk_hit),
+                }
+
+            # Verify unlabelled geometric chart PNGs produce warning + 0 chunks.
+            chart_passed = 0
+            for c in visual_chart_cases:
+                target_doc = str(c.get("target_document", ""))
+                exp_warn = str(c.get("expected_warning", "VISUAL_CONTENT_NOT_ANALYZED"))
+                warns = doc_warnings_by_rel.get(target_doc, [])
+                chunks_n = doc_chunks_by_rel.get(target_doc, -1)
+                if exp_warn in warns and chunks_n == 0:
+                    chart_passed += 1
+            visual_chart_report = {
+                "status": "completed" if visual_chart_cases else "not_applicable",
+                "cases_total": len(visual_chart_cases),
+                "warning_and_zero_chunk_passed": chart_passed,
+            }
+
             ablations: dict[str, Any] = {}
             if "bm25" in per_query_r5 and "hybrid" in per_query_r5:
                 ablations["hybrid_vs_bm25_recall5"] = paired_bootstrap_diff(
@@ -378,9 +569,18 @@ def run_retrieval_evaluation(
                 "timestamp_utc": datetime.now(UTC).isoformat(),
                 "git_commit": _git_commit(repo_root),
                 "code_tree_hash": code_tree_hash,
+                "release_tree_hash": release_tree_hash,
                 "dataset_name": dataset_dir.name,
                 "dataset_hash": dataset_hash,
                 "split": split,
+                "corpus_mode": corpus_mode,
+                "indexed_documents": [rel for _p, rel, _m in selected_docs],
+                "web_only_cases_excluded_from_local_retrieval": web_only_excluded,
+                "temporal_routing": (
+                    binary_classification_metrics(temporal_preds, temporal_labels)
+                    if temporal_labels
+                    else None
+                ),
                 "config_hash": settings.retrieval_config_hash(),
                 "embedding_model": embedding_provider.model_name,
                 "embedding_version": embedding_provider.model_version,
@@ -394,6 +594,7 @@ def run_retrieval_evaluation(
                     "concurrency": 1,
                     "warmup_excluded": True,
                     "latency_trials": trials,
+                    "tesseract": tesseract_info,
                     "model_cache_state": "warm_after_ingestion_and_warmup_query",
                     "llm_included": False,
                     "web_fetch_included": False,
@@ -406,6 +607,8 @@ def run_retrieval_evaluation(
                     "success_rate": round(ingested_ok / max(ingested_total, 1), 4),
                     "total_ms": ingest_elapsed_ms,
                 },
+                "ocr_binary_evaluation": ocr_binary_report,
+                "visual_chart_abstention": visual_chart_report,
                 "strategies": strategy_results,
                 "paired_ablations": ablations,
             }

@@ -51,6 +51,22 @@ jobs:
       - name: Dependency audit
         run: uv run pip-audit
 
+      - name: Run OCR-enabled benchmark_v3 validation evaluation (Tesseract)
+        run: |
+          uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split validation --latency-trials 1 --results-dir ci_ocr_results
+          uv run python -c "import glob, json; p=sorted(glob.glob('ci_ocr_results/benchmark_v3_validation_*.json'))[-1]; d=json.loads(open(p).read()); print('OCR:', json.dumps(d['retrieval']['ocr_binary_evaluation'])); print('CHART:', json.dumps(d['retrieval']['visual_chart_abstention'])); print('CONV:', json.dumps({k:d['conversation'][k] for k in ('status','llm_mode','cases_total','expected_topic_hit_rate','forbidden_carry_over_violations','poison_violations')})); print('ISO:', json.dumps({k:d['tenant_isolation'][k] for k in ('status','passed','cases_total','leaks')})); assert d['retrieval']['ocr_binary_evaluation']['status'] == 'completed'; assert d['tenant_isolation']['leaks'] == 0"
+
+      - name: Generate SBOM dependency inventory
+        run: uv export --frozen --no-dev --extra ui --format requirements-txt -o release-requirements.txt
+
+      - name: Upload OCR evaluation and SBOM artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-evidence
+          path: |
+            ci_ocr_results/
+            release-requirements.txt
+
   docker:
     runs-on: ubuntu-latest
     needs: quality

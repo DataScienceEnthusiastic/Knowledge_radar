@@ -79,6 +79,29 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
     split_sources: dict[str, set[str]] = {}
     split_queries: dict[str, list[str]] = {}
 
+    corpus_mode = str(manifest.get("corpus_mode", "shared_corpus"))
+    docs_manifest: dict[str, dict[str, Any]] = {}
+    docs_manifest_rel = manifest.get("documents_manifest")
+    if corpus_mode == "split_specific":
+        dm_path = dataset_dir / str(docs_manifest_rel or "documents_manifest.json")
+        if not dm_path.is_file():
+            errors.append(
+                f"corpus_mode='split_specific' requires documents manifest at {dm_path.name}"
+            )
+        else:
+            docs_manifest = json.loads(dm_path.read_text(encoding="utf-8"))
+            missing_dm = sorted(doc_files_rel - set(docs_manifest))
+            extra_dm = sorted(set(docs_manifest) - doc_files_rel)
+            if missing_dm:
+                errors.append(f"documents_manifest missing files: {missing_dm[:10]}")
+            if extra_dm:
+                errors.append(f"documents_manifest lists non-existent files: {extra_dm[:10]}")
+            for rel, meta in docs_manifest.items():
+                if meta.get("split") not in ("smoke", "validation", "test"):
+                    errors.append(
+                        f"documents_manifest invalid split for '{rel}': {meta.get('split')!r}"
+                    )
+
     for case in cases:
         cid = str(case.get("id", ""))
         if not cid or cid in seen_ids:
@@ -94,14 +117,39 @@ def validate_dataset(dataset_dir: Path) -> dict[str, Any]:
         category_counts[cat] = category_counts.get(cat, 0) + 1
         split_queries.setdefault(split, []).append(str(case.get("query", "")))
 
-        for src in case.get("relevant_sources", []):
+        local_sources = case.get("local_relevant_sources", case.get("relevant_sources", []))
+        for src in local_sources:
             if src not in doc_files_rel:
                 errors.append(f"Case {cid} references missing document '{src}'")
+            if corpus_mode == "split_specific" and src in docs_manifest:
+                doc_split = docs_manifest[src].get("split")
+                if doc_split != split:
+                    errors.append(
+                        f"Case {cid} ({split}) references document '{src}' assigned to split '{doc_split}'"
+                    )
             split_sources.setdefault(split, set()).add(src)
+        target_doc = case.get("target_document")
+        if target_doc:
+            if target_doc not in doc_files_rel:
+                errors.append(f"Case {cid} references missing target_document '{target_doc}'")
+            elif (
+                corpus_mode == "split_specific"
+                and target_doc in docs_manifest
+                and docs_manifest[target_doc].get("split") != split
+            ):
+                errors.append(
+                    f"Case {cid} ({split}) target_document '{target_doc}' belongs to another split"
+                )
 
-        if case.get("answerable") and not case.get("relevant_sources") and not case.get("temporal"):
+        answerable_local = case.get("answerable_from_local")
+        if (
+            case.get("answerable")
+            and not local_sources
+            and not case.get("temporal")
+            and answerable_local is not False
+        ):
             errors.append(f"Answerable non-temporal case {cid} has no relevant_sources")
-        if not case.get("answerable") and case.get("relevant_sources"):
+        if not case.get("answerable") and local_sources:
             errors.append(f"Unanswerable case {cid} must not specify relevant_sources")
 
     val_sources = split_sources.get("validation", set())

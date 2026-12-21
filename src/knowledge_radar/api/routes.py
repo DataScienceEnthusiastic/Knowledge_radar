@@ -224,13 +224,7 @@ async def run_query(
 ) -> QueryResponse:
     tracker: TenantUsageTracker = request.app.state.usage_tracker
     # Reserve conservative estimate upfront so racing requests cannot overshoot tenant token budget.
-    est_reserve = min(
-        container.settings.max_tokens_per_minute_per_tenant,
-        max(
-            len(body.query) // 4 + container.settings.llm_max_output_tokens,
-            container.settings.estimated_tokens_reserve_per_query,
-        ),
-    )
+    est_reserve = container.settings.computed_tokens_reserve_per_query(len(body.query))
     reserved = tracker.reserve_query_budget(principal.tenant_id, est_reserve)
     tokens_used: int | None = None
     fallback_est: int | None = None
