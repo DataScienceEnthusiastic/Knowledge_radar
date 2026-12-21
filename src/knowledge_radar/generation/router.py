@@ -87,57 +87,47 @@ class LLMRouter:
         primary: LLMProviderClient,
         messages: list[dict[str, str]],
         *,
-        fallbacks: list[LLMProviderClient] | None = None,
         temperature: float = 0.1,
         max_tokens: int = 1024,
         json_mode: bool = False,
     ) -> tuple[LLMResponse, list[str]]:
-        """Execute completion and return (response, explicit_warnings)."""
-        clients = [primary, *(fallbacks or [])]
+        """Execute completion on the configured client with bounded transient retries."""
         warnings: list[str] = []
         last_error: Exception | None = None
 
-        for idx, client in enumerate(clients):
-            if not self.circuit_breaker.allow_request(client.provider):
-                err = CircuitOpenError(
-                    f"Circuit breaker is open for provider '{client.provider.value}'."
-                )
-                last_error = err
-                warnings.append(err.message)
-                continue
+        if not self.circuit_breaker.allow_request(primary.provider):
+            err = CircuitOpenError(
+                f"Circuit breaker is open for provider '{primary.provider.value}'."
+            )
+            raise err
 
-            for attempt in range(self.max_retries + 1):
-                try:
-                    response = await client.complete(
-                        messages,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        json_mode=json_mode,
-                    )
-                    self.circuit_breaker.record_success(client.provider)
-                    if idx > 0:
-                        warnings.append(
-                            f"Primary provider '{primary.provider.value}' failed; "
-                            f"explicit fallback '{client.provider.value}' ({response.model}) answered."
-                        )
-                    return response, warnings
-                except AuthenticationError as exc:
-                    last_error = exc
-                    logger.warning(
-                        "provider_auth_error",
-                        extra={"fields": {"provider": client.provider.value}},
-                    )
-                    break
-                except (RateLimitError, ProviderUnavailableError) as exc:
-                    last_error = exc
-                    self.circuit_breaker.record_failure(client.provider)
-                    if _is_transient(exc) and attempt < self.max_retries:
-                        delay = self.base_delay_seconds * (2**attempt)
-                        jitter = random.uniform(0.0, delay * 0.5)
-                        await asyncio.sleep(delay + jitter)
-                        continue
-                    warnings.append(f"{client.provider.value}: {exc.message}")
-                    break
+        for attempt in range(self.max_retries + 1):
+            try:
+                response = await primary.complete(
+                    messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    json_mode=json_mode,
+                )
+                self.circuit_breaker.record_success(primary.provider)
+                return response, warnings
+            except AuthenticationError as exc:
+                last_error = exc
+                logger.warning(
+                    "provider_auth_error",
+                    extra={"fields": {"provider": primary.provider.value}},
+                )
+                break
+            except (RateLimitError, ProviderUnavailableError) as exc:
+                last_error = exc
+                self.circuit_breaker.record_failure(primary.provider)
+                if _is_transient(exc) and attempt < self.max_retries:
+                    delay = self.base_delay_seconds * (2**attempt)
+                    jitter = random.uniform(0.0, delay * 0.5)
+                    await asyncio.sleep(delay + jitter)
+                    continue
+                warnings.append(f"{primary.provider.value}: {exc.message}")
+                break
 
         if isinstance(last_error, (AuthenticationError, RateLimitError, CircuitOpenError)):
             raise last_error

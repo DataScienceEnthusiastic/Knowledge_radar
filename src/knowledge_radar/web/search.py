@@ -2,18 +2,41 @@
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
-from knowledge_radar.logging import get_logger
+from knowledge_radar.logging import get_logger, redact_secrets
 
 logger = get_logger("web.search")
 
+DDGS: Any = None
 try:
-    from duckduckgo_search import DDGS
+    from duckduckgo_search import DDGS as _ImportedDDGS
+
+    DDGS = _ImportedDDGS
 except ImportError:
     DDGS = None
+
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_WINDOWS_PATH_RE = re.compile(r"\b[A-Za-z]:\\[^\s]+")
+_UNIX_PATH_RE = re.compile(r"(?:/[A-Za-z0-9._-]+){2,}")
+_INTERNAL_ID_RE = re.compile(r"\b(?:doc|ver|chk|job|sess|trn)_[0-9a-f]{8,}\b", re.I)
+_LONG_QUOTED_RE = re.compile(r'"[^"]{60,}"|\'[^\']{60,}\'')
+_MAX_SEARCH_QUERY_CHARS = 180
+
+
+def sanitize_search_query(query: str) -> str:
+    """Strip secrets, emails, local paths, internal IDs, and long pasted excerpts before external search."""
+    cleaned = redact_secrets(query.strip())
+    cleaned = _LONG_QUOTED_RE.sub(" ", cleaned)
+    cleaned = _EMAIL_RE.sub(" ", cleaned)
+    cleaned = _WINDOWS_PATH_RE.sub(" ", cleaned)
+    cleaned = _UNIX_PATH_RE.sub(" ", cleaned)
+    cleaned = _INTERNAL_ID_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:_MAX_SEARCH_QUERY_CHARS].strip()
 
 
 @dataclass(frozen=True)
@@ -30,7 +53,7 @@ class SearchProvider(Protocol):
 
 
 class DuckDuckGoSearchProvider:
-    """Discovery-only web search using DuckDuckGo with bounded retries and backoff."""
+    """Discovery-only web search using DuckDuckGo with bounded retries and query minimization."""
 
     name = "duckduckgo"
 
@@ -39,7 +62,8 @@ class DuckDuckGoSearchProvider:
         self.base_delay_seconds = base_delay_seconds
 
     def search(self, query: str, *, max_results: int = 3) -> list[SearchResult]:
-        if not query or not query.strip():
+        minimized = sanitize_search_query(query)
+        if not minimized:
             return []
         if DDGS is None:
             logger.warning("ddgs_unavailable")
@@ -50,7 +74,7 @@ class DuckDuckGoSearchProvider:
             try:
                 results: list[SearchResult] = []
                 with DDGS() as ddgs:
-                    raw = ddgs.text(query.strip(), max_results=max_results) or []
+                    raw = ddgs.text(minimized, max_results=max_results) or []
                     for item in raw:
                         url = str(item.get("href") or item.get("link") or "").strip()
                         if not url:

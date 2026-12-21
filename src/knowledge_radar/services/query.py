@@ -8,6 +8,7 @@ import uuid
 
 from knowledge_radar.config import Settings
 from knowledge_radar.domain.enums import (
+    ClaimStatus,
     ProviderId,
     QueryStatus,
     VerificationMode,
@@ -35,11 +36,13 @@ from knowledge_radar.generation.prompts import build_rag_messages
 from knowledge_radar.generation.providers import LLMProviderClient, build_provider_client
 from knowledge_radar.generation.router import LLMRouter
 from knowledge_radar.generation.verification import ClaimVerifier, LLMClaimVerifier, verify_answer
+from knowledge_radar.ingestion.chunking import split_sentences
 from knowledge_radar.retrieval.hybrid import HybridRetriever
 from knowledge_radar.services.sessions import SessionService, rewrite_followup_query
 from knowledge_radar.storage.repositories import DocumentRepository
 from knowledge_radar.web.verification import (
     WebVerifier,
+    _content_tokens,
     classify_temporal_intent,
     compare_claim_texts,
 )
@@ -93,13 +96,34 @@ class QueryService:
         if not doc_evidence or not web_sources:
             return []
         comparisons: list[ClaimComparison] = []
-        for doc_item in doc_evidence[:2]:
-            doc_first = doc_item.text.splitlines()[0][:240]
-            for web_src in web_sources[:2]:
-                web_first = web_src.content.splitlines()[0][:240]
+        seen_pairs: set[tuple[str, str]] = set()
+        for doc_item in doc_evidence[:3]:
+            doc_sents = [s for s in split_sentences(doc_item.text) if len(s.strip()) >= 15][:12]
+            if not doc_sents:
+                doc_sents = [doc_item.text[:240]]
+            doc_tok_pairs = [(s, _content_tokens(s)) for s in doc_sents]
+            for web_src in web_sources[:3]:
+                web_sents = [s for s in split_sentences(web_src.content) if len(s.strip()) >= 15][
+                    :12
+                ]
+                if not web_sents:
+                    web_sents = [web_src.content[:240]]
+                # Match the highest-overlap sentence pair across the full chunks, not just line 1.
+                best_pair: tuple[str, str, int] | None = None
+                for d_sent, d_toks in doc_tok_pairs:
+                    for w_sent in web_sents:
+                        shared_cnt = len(d_toks & _content_tokens(w_sent))
+                        if shared_cnt >= 2 and (best_pair is None or shared_cnt > best_pair[2]):
+                            best_pair = (d_sent, w_sent, shared_cnt)
+                if best_pair is None:
+                    continue
+                pair_key = (best_pair[0][:100], best_pair[1][:100])
+                if pair_key in seen_pairs:
+                    continue
+                seen_pairs.add(pair_key)
                 comp = compare_claim_texts(
-                    document_claim=doc_first,
-                    web_claim=web_first,
+                    document_claim=best_pair[0],
+                    web_claim=best_pair[1],
                     document_date=doc_item.provenance.published_at,
                     web_date=web_src.published_at,
                 )
@@ -171,12 +195,31 @@ class QueryService:
                 f"Query exceeds maximum length of {self.settings.max_query_chars} characters."
             )
 
+        # Enforce BYOK and model-allowlist policy upfront before retrieval or any client bypass.
+        if api_key_override and api_key_override.strip() and not self.settings.allow_byok:
+            raise AuthorizationError(
+                "Bring-your-own API key (BYOK) is disabled by server configuration.",
+                code="byok_disabled",
+            )
+        if model_override and model_override.strip() and not self.settings.allow_arbitrary_models:
+            target_prov = provider or self.settings.default_provider
+            if model_override.strip() not in self.settings.allowed_models_for(target_prov):
+                raise AuthorizationError(
+                    f"Model '{model_override.strip()}' is not in the server allowlist "
+                    f"for '{target_prov.value}'.",
+                    code="model_not_allowed",
+                )
+
         latencies = StageLatenciesMs()
         warnings: list[str] = []
 
-        authorized_docs = self._validate_document_filters(principal, document_ids)
-        session = self.session_service.get_or_create(principal, session_id)
-        _, recent_turns = self.session_service.get_history(
+        # Offload session/DB lookup and retrieval so the FastAPI event loop stays responsive.
+        authorized_docs = await asyncio.to_thread(
+            self._validate_document_filters, principal, document_ids
+        )
+        session = await asyncio.to_thread(self.session_service.get_or_create, principal, session_id)
+        _, recent_turns = await asyncio.to_thread(
+            self.session_service.get_history,
             principal,
             session.session_id,
             limit=self.settings.history_window_turns,
@@ -186,10 +229,24 @@ class QueryService:
         rewrite = rewrite_followup_query(cleaned_query, recent_turns)
         latencies.query_rewrite = round((time.perf_counter() - rewrite_started) * 1000.0, 3)
 
+        temporal_classifier: LLMProviderClient | None = None
+        if self.settings.enable_temporal_llm_classifier:
+            temporal_classifier = llm_client_override or self.default_llm_client
+            if temporal_classifier is None:
+                try:
+                    temporal_classifier = build_provider_client(
+                        self.settings,
+                        provider or self.settings.default_provider,
+                        api_key_override=api_key_override,
+                        model_override=model_override,
+                    )
+                except (ProviderUnavailableError, AuthorizationError):
+                    temporal_classifier = None
+
         temporal_started = time.perf_counter()
         temporal_decision = await classify_temporal_intent(
             rewrite.rewritten_query,
-            classifier_client=None,
+            classifier_client=temporal_classifier,
         )
         latencies.temporal_classification = round(
             (time.perf_counter() - temporal_started) * 1000.0, 3
@@ -347,22 +404,38 @@ class QueryService:
 
         verification_started = time.perf_counter()
         cleaned_answer, citations, invalid_tokens = validate_citations(
-            llm_response.text, all_evidence, strip_invalid=False
+            llm_response.text, all_evidence, strip_invalid=True
         )
         if invalid_tokens:
             warnings.append(
-                f"Model emitted invalid citations that were flagged: {', '.join(invalid_tokens)}"
+                f"Model emitted invalid citations that were removed: {', '.join(invalid_tokens)}"
             )
 
         active_verifier: ClaimVerifier | None = self.claim_verifier
         if active_verifier is None and self.settings.verification_mode == VerificationMode.LLM:
             active_verifier = LLMClaimVerifier(primary_client)
+            warnings.append(
+                "Self-verification bias: claim verifier uses the same provider/model as generator."
+            )
 
         verification = await verify_answer(
-            answer_text=cleaned_answer,
+            answer_text=llm_response.text,
             evidence=all_evidence,
             verifier=active_verifier,
         )
+        if invalid_tokens:
+            # Ensure stripped invalid citations stay tracked in VerificationResult.
+            verification.invalid_citations = list(invalid_tokens)
+            verification.status = VerificationStatus.UNVERIFIED_CLAIMS
+        flagged_claims = [
+            c
+            for c in verification.claims
+            if c.status in (ClaimStatus.UNSUPPORTED, ClaimStatus.CONTRADICTED)
+        ]
+        if active_verifier is not None and flagged_claims:
+            warnings.append(
+                f"Claim verifier flagged {len(flagged_claims)} unsupported/contradicted claim(s)."
+            )
         latencies.verification = round((time.perf_counter() - verification_started) * 1000.0, 3)
 
         status = QueryStatus.ANSWERED

@@ -1,11 +1,15 @@
-"""Layout-aware PDF extraction using PyMuPDF with table deduplication and smart OCR fallback."""
+"""Layout-aware PDF extraction with bboxes, link targets, merged OCR, and bounded timeouts."""
 
 from __future__ import annotations
 
 import io
 import re
 import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import Any
+from urllib.parse import urlparse
 
 import pymupdf
 from PIL import Image
@@ -21,7 +25,7 @@ from knowledge_radar.ingestion.utils import (
 )
 
 PARSER_NAME = "pymupdf"
-PARSER_VERSION = "3.0.0"
+PARSER_VERSION = "3.1.0"
 
 
 def _bbox_containment_ratio(
@@ -98,16 +102,58 @@ def _order_blocks_reading_order(
     return [*top_span, *left_blocks, *right_blocks, *bottom_span, *other_blocks]
 
 
+def _extract_page_links(page: Any) -> list[tuple[tuple[float, float, float, float], str]]:
+    out: list[tuple[tuple[float, float, float, float], str]] = []
+    if not hasattr(page, "get_links"):
+        return out
+    for link in page.get_links() or []:
+        uri = str(link.get("uri") or "").strip()
+        rect = link.get("from")
+        if not uri or rect is None:
+            continue
+        parsed = urlparse(uri)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            continue
+        bbox = (float(rect.x0), float(rect.y0), float(rect.x1), float(rect.y1))
+        out.append((bbox, uri))
+    return out
+
+
+def _links_for_bbox(
+    bbox: tuple[float, float, float, float],
+    page_links: list[tuple[tuple[float, float, float, float], str]],
+) -> list[str]:
+    matched: list[str] = []
+    seen: set[str] = set()
+    for link_box, uri in page_links:
+        if uri in seen:
+            continue
+        if (
+            _bbox_containment_ratio(link_box, bbox) > 0.1
+            or _bbox_containment_ratio(bbox, link_box) > 0.1
+        ):
+            seen.add(uri)
+            matched.append(uri)
+    return matched[:20]
+
+
+def _run_with_timeout(fn: Any, timeout_seconds: float) -> Any:
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(fn)
+    try:
+        return future.result(timeout=max(0.1, timeout_seconds))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def _ocr_page_with_confidence(
-    page: Any,
+    png_bytes: bytes,
     *,
     ocr_languages: str,
-    dpi: int,
 ) -> tuple[str, float | None]:
     if not HAS_PYTESSERACT or pytesseract is None:
         return "", None
-    pix = page.get_pixmap(dpi=dpi)
-    img = Image.open(io.BytesIO(pix.tobytes("png")))
+    img = Image.open(io.BytesIO(png_bytes))
     data = pytesseract.image_to_data(img, lang=ocr_languages, output_type=pytesseract.Output.DICT)
     lines: dict[int, list[str]] = {}
     confidences: list[float] = []
@@ -138,12 +184,13 @@ def extract_pdf(
     max_pages: int = 200,
     max_extracted_chars: int = 2_000_000,
     timeout_seconds: float = 60.0,
+    ocr_timeout_seconds: float = 20.0,
     ocr_languages: str = "eng",
     ocr_scanned_text_threshold: int = 60,
     ocr_image_area_ratio_threshold: float = 0.35,
     ocr_dpi: int = 200,
 ) -> ExtractedDocument:
-    """Extract structured blocks and tables from a PDF with hard resource bounds."""
+    """Extract structured blocks, tables, bboxes, links, and merged OCR from a PDF."""
     if not file_bytes.startswith(b"%PDF-"):
         raise ExtractionFailureError("Invalid PDF header bytes.")
 
@@ -151,6 +198,7 @@ def extract_pdf(
     content_hash = sha256_bytes(file_bytes)
     warnings: list[ExtractionWarning] = []
     blocks: list[ExtractedBlock] = []
+    ocr_used = False
 
     try:
         doc = pymupdf.open(stream=file_bytes, filetype="pdf")
@@ -166,11 +214,11 @@ def extract_pdf(
         pdf_meta = doc.metadata or {}
         title = (pdf_meta.get("title") or "").strip() or None
 
-        # Compute document-wide median font size for reliable heading confidence.
         doc_font_sizes: list[float] = []
-        for page in doc:
+        for page_idx in range(total_pages):
             if time.monotonic() > deadline:
                 raise ExtractionFailureError("PDF parsing exceeded time limit.")
+            page = doc[page_idx]
             page_dict = page.get_text("dict")
             for b in page_dict.get("blocks", []):
                 if b.get("type") != 0:
@@ -187,6 +235,12 @@ def extract_pdf(
         char_cursor = 0
         reading_order = 1
 
+        def _check_char_cap(next_cursor: int) -> None:
+            if next_cursor > max_extracted_chars:
+                raise PayloadTooLargeError(
+                    f"Extracted text exceeded maximum of {max_extracted_chars} characters."
+                )
+
         for page_idx in range(total_pages):
             if time.monotonic() > deadline:
                 raise ExtractionFailureError("PDF parsing exceeded time limit.")
@@ -195,10 +249,12 @@ def extract_pdf(
             page_w = float(page.rect.width or 1.0)
             page_h = float(page.rect.height or 1.0)
             page_area = max(1.0, page_w * page_h)
+            page_links = _extract_page_links(page)
 
             raw_text = page.get_text("text").strip()
             page_dict = page.get_text("dict")
             raw_blocks = page_dict.get("blocks", [])
+            page_native_fingerprints: set[str] = set()
 
             image_area = 0.0
             for b in raw_blocks:
@@ -207,69 +263,26 @@ def extract_pdf(
                     image_area += max(0.0, (bx1 - bx0) * (by1 - by0))
             image_ratio = image_area / page_area
 
-            needs_ocr = (len(raw_text) < ocr_scanned_text_threshold) or (
-                image_ratio >= ocr_image_area_ratio_threshold and len(raw_text) < 250
-            )
-            if needs_ocr:
-                if HAS_PYTESSERACT:
-                    try:
-                        ocr_text, ocr_conf = _ocr_page_with_confidence(
-                            page, ocr_languages=ocr_languages, dpi=ocr_dpi
-                        )
-                        if ocr_text:
-                            normalized = normalize_text(ocr_text)
-                            blocks.append(
-                                ExtractedBlock(
-                                    element_type="paragraph",
-                                    text=normalized,
-                                    page_number=page_num,
-                                    section_path=list(section_stack),
-                                    reading_order=reading_order,
-                                    char_start=char_cursor,
-                                    char_end=char_cursor + len(normalized),
-                                    extraction_method="ocr",
-                                    ocr_confidence=ocr_conf,
-                                )
-                            )
-                            char_cursor += len(normalized) + 1
-                            reading_order += 1
-                            if ocr_conf is not None and ocr_conf < 0.65:
-                                warnings.append(
-                                    ExtractionWarning(
-                                        code="LOW_OCR_CONFIDENCE",
-                                        message=(
-                                            f"Page {page_num} OCR confidence is low ({ocr_conf:.2f})."
-                                        ),
-                                        page_number=page_num,
-                                    )
-                                )
-                            continue
-                    except Exception as exc:
-                        warnings.append(
-                            ExtractionWarning(
-                                code="OCR_FAILED",
-                                message=f"OCR failed on page {page_num}: {exc}",
-                                page_number=page_num,
-                            )
-                        )
-                else:
+            # Extract tables first so overlapping native text is deduplicated and never destroyed by OCR.
+            table_bboxes: list[tuple[float, float, float, float]] = []
+            if hasattr(page, "find_tables"):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ExtractionFailureError("PDF parsing exceeded time limit.")
+                try:
+                    found_tables = _run_with_timeout(
+                        lambda p=page: p.find_tables().tables,
+                        timeout_seconds=min(remaining, ocr_timeout_seconds),
+                    )
+                except FuturesTimeoutError:
+                    found_tables = []
                     warnings.append(
                         ExtractionWarning(
-                            code="OCR_UNAVAILABLE",
-                            message=(
-                                f"Page {page_num} appears scanned or image-heavy "
-                                f"(text={len(raw_text)} chars, image_area={image_ratio:.0%}) "
-                                "but Tesseract OCR is unavailable."
-                            ),
+                            code="TABLE_EXTRACTION_TIMEOUT",
+                            message=f"Table detection timed out on page {page_num}.",
                             page_number=page_num,
                         )
                     )
-
-            # Extract tables first so overlapping raw text blocks can be deduplicated.
-            table_bboxes: list[tuple[float, float, float, float]] = []
-            if hasattr(page, "find_tables"):
-                try:
-                    found_tables = page.find_tables().tables
                 except Exception as exc:
                     found_tables = []
                     warnings.append(
@@ -287,12 +300,18 @@ def extract_pdf(
                     rows = [[normalize_text(str(c or "")) for c in row] for row in raw_table[1:]]
                     if not any(headers) and not rows:
                         continue
-                    table_bboxes.append(tuple(float(v) for v in tab.bbox))  # type: ignore[arg-type]
+                    raw_tb = tab.bbox
+                    tb_box = (
+                        float(raw_tb[0]),
+                        float(raw_tb[1]),
+                        float(raw_tb[2]),
+                        float(raw_tb[3]),
+                    )
+                    table_bboxes.append(tb_box)
                     tbl_id = f"p{page_num}_t{tab_idx}"
-                    table_lines = [", ".join(headers)]
-                    for row in rows:
-                        table_lines.append(" | ".join(row))
+                    table_lines = [", ".join(headers), *[" | ".join(row) for row in rows]]
                     table_text = "\n".join(table_lines)
+                    _check_char_cap(char_cursor + len(table_text) + 1)
                     blocks.append(
                         ExtractedBlock(
                             element_type="table",
@@ -306,18 +325,30 @@ def extract_pdf(
                             char_start=char_cursor,
                             char_end=char_cursor + len(table_text),
                             extraction_method="pymupdf_table_finder",
+                            bbox=(
+                                round(tb_box[0], 2),
+                                round(tb_box[1], 2),
+                                round(tb_box[2], 2),
+                                round(tb_box[3], 2),
+                            ),
+                            link_targets=_links_for_bbox(tb_box, page_links),
                         )
                     )
+                    page_native_fingerprints.add(re.sub(r"\s+", " ", table_text.lower()))
                     char_cursor += len(table_text) + 1
                     reading_order += 1
 
             ordered_blocks = _order_blocks_reading_order(raw_blocks, page_w)
             for b in ordered_blocks:
-                if b.get("type") == 1:
-                    continue
                 if b.get("type") != 0:
                     continue
-                bbox = tuple(float(v) for v in b.get("bbox", (0.0, 0.0, 0.0, 0.0)))
+                raw_bbox = b.get("bbox", (0.0, 0.0, 0.0, 0.0))
+                bbox = (
+                    float(raw_bbox[0]),
+                    float(raw_bbox[1]),
+                    float(raw_bbox[2]),
+                    float(raw_bbox[3]),
+                )
                 if any(_bbox_containment_ratio(bbox, tb) >= 0.60 for tb in table_bboxes):
                     continue
 
@@ -345,7 +376,6 @@ def extract_pdf(
                 if not normalized:
                     continue
 
-                # High-confidence heading rule to avoid tagging bold inline emphasis as headings.
                 numbered = bool(re.match(r"^\d+(?:\.\d+)*\s+[A-Z]", normalized))
                 mostly_bold = total_chars > 0 and (bold_chars / total_chars) >= 0.85
                 is_heading = (
@@ -369,6 +399,7 @@ def extract_pdf(
                 elif re.match(r"^(\d+[\.\)]|[\u2022\-\*])\s+", normalized):
                     elem_type = "list"
 
+                _check_char_cap(char_cursor + len(normalized) + 1)
                 blocks.append(
                     ExtractedBlock(
                         element_type=elem_type,
@@ -379,14 +410,101 @@ def extract_pdf(
                         char_start=char_cursor,
                         char_end=char_cursor + len(normalized),
                         extraction_method="pymupdf_native",
+                        bbox=(
+                            round(bbox[0], 2),
+                            round(bbox[1], 2),
+                            round(bbox[2], 2),
+                            round(bbox[3], 2),
+                        ),
+                        link_targets=_links_for_bbox(bbox, page_links),
                     )
                 )
+                page_native_fingerprints.add(re.sub(r"\s+", " ", normalized.lower()))
                 char_cursor += len(normalized) + 1
                 reading_order += 1
 
-                if char_cursor > max_extracted_chars:
-                    raise PayloadTooLargeError(
-                        f"Extracted text exceeded maximum of {max_extracted_chars} characters."
+            # Merge OCR supplemental text instead of discarding extracted native text/tables.
+            needs_ocr = (len(raw_text) < ocr_scanned_text_threshold) or (
+                image_ratio >= ocr_image_area_ratio_threshold
+            )
+            if needs_ocr:
+                if HAS_PYTESSERACT:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise ExtractionFailureError("PDF parsing exceeded time limit.")
+                    try:
+                        pix_bytes = page.get_pixmap(dpi=ocr_dpi).tobytes("png")
+                        ocr_text, ocr_conf = _run_with_timeout(
+                            lambda b=pix_bytes: _ocr_page_with_confidence(
+                                b, ocr_languages=ocr_languages
+                            ),
+                            timeout_seconds=min(remaining, ocr_timeout_seconds),
+                        )
+                        if ocr_text:
+                            ocr_used = True
+                            # Keep only OCR lines not already represented in native text/tables.
+                            native_blob = " ".join(page_native_fingerprints)
+                            novel_lines = [
+                                ln.strip()
+                                for ln in ocr_text.splitlines()
+                                if ln.strip() and re.sub(r"\s+", " ", ln.lower()) not in native_blob
+                            ]
+                            merged_ocr = normalize_text("\n".join(novel_lines))
+                            if merged_ocr:
+                                _check_char_cap(char_cursor + len(merged_ocr) + 1)
+                                blocks.append(
+                                    ExtractedBlock(
+                                        element_type="paragraph",
+                                        text=merged_ocr,
+                                        page_number=page_num,
+                                        section_path=list(section_stack),
+                                        reading_order=reading_order,
+                                        char_start=char_cursor,
+                                        char_end=char_cursor + len(merged_ocr),
+                                        extraction_method="ocr",
+                                        ocr_confidence=ocr_conf,
+                                        bbox=(0.0, 0.0, round(page_w, 2), round(page_h, 2)),
+                                    )
+                                )
+                                char_cursor += len(merged_ocr) + 1
+                                reading_order += 1
+                            if ocr_conf is not None and ocr_conf < 0.65:
+                                warnings.append(
+                                    ExtractionWarning(
+                                        code="LOW_OCR_CONFIDENCE",
+                                        message=(
+                                            f"Page {page_num} OCR confidence is low ({ocr_conf:.2f})."
+                                        ),
+                                        page_number=page_num,
+                                    )
+                                )
+                    except FuturesTimeoutError:
+                        warnings.append(
+                            ExtractionWarning(
+                                code="OCR_TIMEOUT",
+                                message=f"OCR timed out on page {page_num}.",
+                                page_number=page_num,
+                            )
+                        )
+                    except Exception as exc:
+                        warnings.append(
+                            ExtractionWarning(
+                                code="OCR_FAILED",
+                                message=f"OCR failed on page {page_num}: {exc}",
+                                page_number=page_num,
+                            )
+                        )
+                else:
+                    warnings.append(
+                        ExtractionWarning(
+                            code="OCR_UNAVAILABLE",
+                            message=(
+                                f"Page {page_num} appears scanned or image-heavy "
+                                f"(text={len(raw_text)} chars, image_area={image_ratio:.0%}) "
+                                "but Tesseract OCR is unavailable."
+                            ),
+                            page_number=page_num,
+                        )
                     )
 
     finally:
@@ -404,7 +522,7 @@ def extract_pdf(
 
     return ExtractedDocument(
         source_type=SourceType.PDF,
-        logical_source_key=f"pdf:{filename.strip().lower()}",
+        logical_source_key=f"pdf:{uuid.uuid4().hex}",
         original_filename=filename,
         title=title or filename,
         content_hash=content_hash,
@@ -415,5 +533,10 @@ def extract_pdf(
         status=status,
         blocks=blocks,
         warnings=warnings,
-        metadata={"page_count": total_pages, "author": pdf_meta.get("author")},
+        metadata={
+            "page_count": total_pages,
+            "author": pdf_meta.get("author"),
+            "ocr_engine": "tesseract" if ocr_used else None,
+            "ocr_languages": ocr_languages if ocr_used else None,
+        },
     )

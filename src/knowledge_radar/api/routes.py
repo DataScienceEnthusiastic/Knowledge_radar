@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, Header, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, Request, Response, UploadFile, status
 
-from knowledge_radar.api.dependencies import get_container, get_principal
+from knowledge_radar.api.dependencies import TenantUsageTracker, get_container, get_principal
 from knowledge_radar.api.schemas import (
     DocumentResponse,
+    DocumentVersionResponse,
     JobResponse,
     ProviderStatusResponse,
     QueryRequest,
@@ -16,7 +18,12 @@ from knowledge_radar.api.schemas import (
     SessionDetailResponse,
 )
 from knowledge_radar.container import AppContainer
-from knowledge_radar.domain.models import DocumentRecord, IngestionJobRecord, Principal
+from knowledge_radar.domain.models import (
+    DocumentRecord,
+    DocumentVersionRecord,
+    IngestionJobRecord,
+    Principal,
+)
 from knowledge_radar.errors import PayloadTooLargeError, ValidationError
 from knowledge_radar.generation.providers import list_provider_statuses
 from knowledge_radar.ingestion.service import IngestionRequest
@@ -39,6 +46,23 @@ def _to_doc_response(doc: DocumentRecord) -> DocumentResponse:
         metadata=doc.metadata,
         created_at=doc.created_at,
         updated_at=doc.updated_at,
+    )
+
+
+def _to_version_response(version: DocumentVersionRecord) -> DocumentVersionResponse:
+    return DocumentVersionResponse(
+        version_id=version.version_id,
+        document_id=version.document_id,
+        version_number=version.version_number,
+        content_hash=version.content_hash,
+        parser_name=version.parser_name,
+        parser_version=version.parser_version,
+        extraction_status=version.extraction_status,
+        warnings=version.warnings,
+        metadata=version.metadata,
+        etag=version.etag,
+        last_modified=version.last_modified,
+        created_at=version.created_at,
     )
 
 
@@ -83,13 +107,14 @@ async def health() -> dict[str, str]:
 
 @router.get("/ready")
 async def ready(container: AppContainer = Depends(get_container)) -> dict[str, Any]:
-    db_ok = container.db.ping()
+    db_ok = await asyncio.to_thread(container.db.ping)
     return {
         "status": "ready" if db_ok else "degraded",
         "database": "ok" if db_ok else "error",
         "embedding_model": container.embedding_provider.model_name,
         "reranker_enabled": container.settings.reranker_enabled,
         "auth_mode": container.settings.auth_mode.value,
+        "allow_byok": container.settings.allow_byok,
     }
 
 
@@ -101,6 +126,7 @@ async def ready(container: AppContainer = Depends(get_container)) -> dict[str, A
 async def create_document(
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
+    document_id: str | None = Form(default=None),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
@@ -108,20 +134,23 @@ async def create_document(
     if (file is None and not (url and url.strip())) or (file is not None and url and url.strip()):
         raise ValidationError("Provide exactly one of 'file' or 'url'.")
 
+    target_doc_id = document_id.strip() if document_id and document_id.strip() else None
     if file is not None:
         raw_bytes = await _read_upload_bounded(file, container.settings.max_upload_bytes)
         req = IngestionRequest(
             filename=file.filename or "upload",
             file_bytes=raw_bytes,
             idempotency_key=idempotency_key,
+            document_id=target_doc_id,
         )
     else:
         assert url is not None
         req = IngestionRequest(
             url=url.strip(),
             idempotency_key=idempotency_key,
+            document_id=target_doc_id,
         )
-    job = container.indexing_service.submit_ingestion(principal, req)
+    job = await asyncio.to_thread(container.indexing_service.submit_ingestion, principal, req)
     return _to_job_response(job)
 
 
@@ -130,7 +159,7 @@ async def list_documents(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> list[DocumentResponse]:
-    docs = container.indexing_service.list_documents(principal)
+    docs = await asyncio.to_thread(container.indexing_service.list_documents, principal)
     return [_to_doc_response(doc) for doc in docs]
 
 
@@ -140,8 +169,20 @@ async def get_document(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> DocumentResponse:
-    doc = container.indexing_service.get_document(principal, document_id)
+    doc = await asyncio.to_thread(container.indexing_service.get_document, principal, document_id)
     return _to_doc_response(doc)
+
+
+@v1_router.get("/documents/{document_id}/versions", response_model=list[DocumentVersionResponse])
+async def list_document_versions(
+    document_id: str,
+    principal: Principal = Depends(get_principal),
+    container: AppContainer = Depends(get_container),
+) -> list[DocumentVersionResponse]:
+    versions = await asyncio.to_thread(
+        container.indexing_service.list_document_versions, principal, document_id
+    )
+    return [_to_version_response(v) for v in versions]
 
 
 @v1_router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -150,7 +191,7 @@ async def delete_document(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> Response:
-    container.indexing_service.delete_document(principal, document_id)
+    await asyncio.to_thread(container.indexing_service.delete_document, principal, document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -160,26 +201,44 @@ async def get_job(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> JobResponse:
-    job = container.indexing_service.get_job(principal, job_id)
+    job = await asyncio.to_thread(container.indexing_service.get_job, principal, job_id)
+    return _to_job_response(job)
+
+
+@v1_router.delete("/jobs/{job_id}", response_model=JobResponse)
+async def cancel_job(
+    job_id: str,
+    principal: Principal = Depends(get_principal),
+    container: AppContainer = Depends(get_container),
+) -> JobResponse:
+    job = await asyncio.to_thread(container.indexing_service.cancel_job, principal, job_id)
     return _to_job_response(job)
 
 
 @v1_router.post("/query", response_model=QueryResponse)
 async def run_query(
     body: QueryRequest,
+    request: Request,
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> QueryResponse:
-    result = await container.query_service.answer(
-        principal,
-        body.query,
-        session_id=body.session_id,
-        document_ids=body.document_ids,
-        provider=body.provider,
-        model_override=body.model,
-        api_key_override=body.api_key,
-        allow_web_search=body.allow_web_search,
-    )
+    tracker: TenantUsageTracker = request.app.state.usage_tracker
+    tracker.acquire_query_slot(principal.tenant_id)
+    tokens_used: int | None = None
+    try:
+        result = await container.query_service.answer(
+            principal,
+            body.query,
+            session_id=body.session_id,
+            document_ids=body.document_ids,
+            provider=body.provider,
+            model_override=body.model,
+            api_key_override=body.api_key,
+            allow_web_search=body.allow_web_search,
+        )
+        tokens_used = result.token_usage.total_tokens
+    finally:
+        tracker.release_query_slot(principal.tenant_id, tokens_used=tokens_used)
     return QueryResponse(
         status=result.status,
         answer=result.answer,
@@ -209,7 +268,9 @@ async def get_session(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> SessionDetailResponse:
-    session, turns = container.session_service.get_history(principal, session_id)
+    session, turns = await asyncio.to_thread(
+        container.session_service.get_history, principal, session_id
+    )
     return SessionDetailResponse(
         session_id=session.session_id,
         title=session.title,
@@ -227,7 +288,7 @@ async def delete_session(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> Response:
-    container.session_service.delete_session(principal, session_id)
+    await asyncio.to_thread(container.session_service.delete_session, principal, session_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -245,7 +306,7 @@ async def reindex(
     principal: Principal = Depends(get_principal),
     container: AppContainer = Depends(get_container),
 ) -> dict[str, int]:
-    count = container.indexing_service.reindex_tenant(principal)
+    count = await asyncio.to_thread(container.indexing_service.reindex_tenant, principal)
     return {"reindexed_chunks": count}
 
 

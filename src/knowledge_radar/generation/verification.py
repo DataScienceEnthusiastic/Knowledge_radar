@@ -1,7 +1,8 @@
-"""Claim-level verification with deterministic citation checks and optional entailment verifier."""
+"""Claim-level verification with deterministic citation checks and bounded concurrent entailment."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Protocol
@@ -79,8 +80,9 @@ async def verify_answer(
     answer_text: str,
     evidence: list[EvidenceItem],
     verifier: ClaimVerifier | None = None,
+    max_concurrency: int = 4,
 ) -> VerificationResult:
-    """Verify answer citations and optionally check claim entailment.
+    """Verify answer citations and optionally check claim entailment with bounded concurrency.
 
     Without an entailment verifier, returns NOT_VERIFIED instead of fabricating a percentage.
     """
@@ -97,80 +99,88 @@ async def verify_answer(
     evidence_map = {item.evidence_id.upper(): item for item in evidence}
     raw_claims = extract_claims(answer_text)
 
-    claim_results: list[ClaimVerification] = []
+    claim_results: list[ClaimVerification | None] = [None] * len(raw_claims)
     uncited_factual = 0
+    pending_llm: list[tuple[int, str, list[EvidenceItem]]] = []
 
-    for idx, claim_text in enumerate(raw_claims, start=1):
+    for offset, claim_text in enumerate(raw_claims):
+        idx = offset + 1
         cited_ids = extract_cited_ids(claim_text)
         valid_cited = [evidence_map[cid] for cid in cited_ids if cid in evidence_map]
         unknown_cited = [cid for cid in cited_ids if cid not in evidence_map]
         is_factual = bool(_FACTUAL_MARKER_RE.search(claim_text))
 
         if unknown_cited:
-            claim_results.append(
-                ClaimVerification(
-                    claim_index=idx,
-                    claim_text=claim_text,
-                    cited_evidence_ids=cited_ids,
-                    status=ClaimStatus.UNSUPPORTED,
-                    reason=f"References non-existent evidence IDs: {', '.join(unknown_cited)}.",
-                )
+            claim_results[offset] = ClaimVerification(
+                claim_index=idx,
+                claim_text=claim_text,
+                cited_evidence_ids=cited_ids,
+                status=ClaimStatus.UNSUPPORTED,
+                reason=f"References non-existent evidence IDs: {', '.join(unknown_cited)}.",
             )
             continue
 
         if not valid_cited:
             if is_factual:
                 uncited_factual += 1
-                claim_results.append(
-                    ClaimVerification(
-                        claim_index=idx,
-                        claim_text=claim_text,
-                        cited_evidence_ids=[],
-                        status=ClaimStatus.UNSUPPORTED,
-                        reason="Factual claim has no valid evidence citation.",
-                    )
+                claim_results[offset] = ClaimVerification(
+                    claim_index=idx,
+                    claim_text=claim_text,
+                    cited_evidence_ids=[],
+                    status=ClaimStatus.UNSUPPORTED,
+                    reason="Factual claim has no valid evidence citation.",
                 )
             else:
-                claim_results.append(
-                    ClaimVerification(
-                        claim_index=idx,
-                        claim_text=claim_text,
-                        cited_evidence_ids=[],
-                        status=ClaimStatus.NOT_VERIFIED,
-                        reason="No citation attached and no entailment check executed.",
-                    )
+                claim_results[offset] = ClaimVerification(
+                    claim_index=idx,
+                    claim_text=claim_text,
+                    cited_evidence_ids=[],
+                    status=ClaimStatus.NOT_VERIFIED,
+                    reason="No citation attached and no entailment check executed.",
                 )
             continue
 
         if verifier is None:
-            claim_results.append(
-                ClaimVerification(
-                    claim_index=idx,
-                    claim_text=claim_text,
-                    cited_evidence_ids=[e.evidence_id for e in valid_cited],
-                    status=ClaimStatus.NOT_VERIFIED,
-                    reason=(
-                        "Citation ID exists in retrieved set, but entailment verification "
-                        "is not configured."
-                    ),
-                )
-            )
-            continue
-
-        status, reason = await verifier.verify_claim(claim_text, valid_cited)
-        claim_results.append(
-            ClaimVerification(
+            claim_results[offset] = ClaimVerification(
                 claim_index=idx,
                 claim_text=claim_text,
                 cited_evidence_ids=[e.evidence_id for e in valid_cited],
+                status=ClaimStatus.NOT_VERIFIED,
+                reason=(
+                    "Citation ID exists in retrieved set, but entailment verification "
+                    "is not configured."
+                ),
+            )
+            continue
+
+        pending_llm.append((offset, claim_text, valid_cited))
+
+    if verifier is not None and pending_llm:
+        semaphore = asyncio.Semaphore(max(1, max_concurrency))
+
+        async def _check_one(
+            offset: int, claim_text: str, cited_items: list[EvidenceItem]
+        ) -> tuple[int, ClaimVerification]:
+            async with semaphore:
+                status, reason = await verifier.verify_claim(claim_text, cited_items)
+            return offset, ClaimVerification(
+                claim_index=offset + 1,
+                claim_text=claim_text,
+                cited_evidence_ids=[e.evidence_id for e in cited_items],
                 status=status,
                 reason=reason,
                 verifier_model=verifier.name,
             )
-        )
 
+        checked = await asyncio.gather(
+            *(_check_one(off, txt, items) for off, txt, items in pending_llm)
+        )
+        for off, rec in checked:
+            claim_results[off] = rec
+
+    finalized = [c for c in claim_results if c is not None]
     has_bad_claims = any(
-        c.status in (ClaimStatus.UNSUPPORTED, ClaimStatus.CONTRADICTED) for c in claim_results
+        c.status in (ClaimStatus.UNSUPPORTED, ClaimStatus.CONTRADICTED) for c in finalized
     )
     if invalid_citations or has_bad_claims:
         overall = (
@@ -180,14 +190,14 @@ async def verify_answer(
         )
     elif verifier is None:
         overall = VerificationStatus.NOT_VERIFIED
-    elif claim_results and all(c.status == ClaimStatus.SUPPORTED for c in claim_results):
+    elif finalized and all(c.status == ClaimStatus.SUPPORTED for c in finalized):
         overall = VerificationStatus.VERIFIED
     else:
         overall = VerificationStatus.PARTIALLY_VERIFIED
 
     return VerificationResult(
         status=overall,
-        claims=claim_results,
+        claims=finalized,
         invalid_citations=invalid_citations,
         uncited_factual_claims=uncited_factual,
         verifier=verifier.name if verifier is not None else "deterministic_citation_only",

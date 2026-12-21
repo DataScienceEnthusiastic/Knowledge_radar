@@ -9,7 +9,7 @@ from knowledge_radar.ingestion.chunking import (
     load_fastembed_tokenizer,
     split_sentences,
 )
-from knowledge_radar.ingestion.image import VisionProvider, extract_image
+from knowledge_radar.ingestion.image import extract_image
 from knowledge_radar.ingestion.pdf import extract_pdf
 from knowledge_radar.ingestion.service import IngestionRequest, IngestionService
 from knowledge_radar.ingestion.webpage import extract_text_document, extract_webpage
@@ -22,7 +22,6 @@ __all__ = [
     "IngestionService",
     "RegexTokenCounter",
     "TokenCounter",
-    "VisionProvider",
     "chunk_document",
     "extract_image",
     "extract_pdf",

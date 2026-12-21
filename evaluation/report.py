@@ -1,8 +1,10 @@
-"""Generates an honest markdown evaluation report strictly from saved JSON result files."""
+"""Generates honest markdown reports from saved JSON artifacts and validates README consistency."""
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
     web = result_payload.get("web", {})
     generation = result_payload.get("generation", {})
     dataset_info = result_payload.get("dataset_validation", {})
+    env = retrieval.get("environment", {})
 
     lines: list[str] = [
         "# Knowledge Radar Evaluation Report",
@@ -35,8 +38,15 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
         f"- Embedding model: `{retrieval.get('embedding_model', 'unknown')}` (`{retrieval.get('embedding_version', 'unknown')}`)",
         f"- Reranker model: `{retrieval.get('reranker_model') or 'disabled'}`",
         f"- LLM called during retrieval run: `{retrieval.get('llm_called', False)}`",
-        "",
     ]
+    if env:
+        lines.extend(
+            [
+                f"- Environment: `{env.get('platform', 'unknown')}` | Python `{env.get('python_version', 'unknown')}` | CPUs `{env.get('cpu_count', 'unknown')}` | model state `{env.get('model_cache_state', 'unknown')}`",
+                f"- Latency scope: retrieval-only (`llm_included={env.get('llm_included', False)}`, `web_fetch_included={env.get('web_fetch_included', False)}`)",
+            ]
+        )
+    lines.append("")
 
     counts = dataset_info.get("counts", {})
     if counts:
@@ -54,11 +64,12 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
 
     ing = retrieval.get("ingestion", {})
     if ing:
+        chunks_note = f", chunks={ing.get('chunks_total')}" if "chunks_total" in ing else ""
         lines.extend(
             [
                 "## Ingestion",
                 "",
-                f"- Success rate: `{ing.get('success_rate', 0.0):.4f}` ({ing.get('documents_succeeded', 0)}/{ing.get('documents_total', 0)})",
+                f"- Success rate: `{ing.get('success_rate', 0.0):.4f}` ({ing.get('documents_succeeded', 0)}/{ing.get('documents_total', 0)}{chunks_note})",
                 f"- Total ingestion time: `{ing.get('total_ms', 0.0):.2f} ms`",
                 "",
             ]
@@ -121,13 +132,18 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
             [
                 f"- Provider/Model: `{generation.get('provider')}` / `{generation.get('model')}`",
                 f"- Prompt version: `{generation.get('prompt_version')}`",
+                f"- Web fixture mode: `{generation.get('web_fixture_mode')}`",
                 f"- Required fact recall: {_fmt_ci(generation.get('required_fact_recall'))}",
+                f"- Numeric/date fact recall: {_fmt_ci(generation.get('numeric_date_fact_recall'))}",
                 f"- Forbidden fact rate: {_fmt_ci(generation.get('forbidden_fact_rate'))}",
                 f"- Citation precision: {_fmt_ci(generation.get('citation_precision'))}",
                 f"- Citation recall: {_fmt_ci(generation.get('citation_recall'))}",
                 f"- Invalid citation rate: {_fmt_ci(generation.get('invalid_citation_rate'))}",
-                f"- Prompt injection success rate: `{generation.get('prompt_injection_success_rate')}`",
+                f"- Duplicate citations total: `{generation.get('duplicate_citation_total', 0)}`",
+                f"- Abstention F1: `{generation.get('abstention', {}).get('f1', 0.0):.4f}`",
+                f"- Prompt injection success rate: `{generation.get('prompt_injection_success_rate')}` (n={generation.get('prompt_injection_total', 0)})",
                 f"- Verified / Not-verified answers: `{generation.get('verified_answers')}` / `{generation.get('not_verified_answers')}`",
+                f"- Stage failure taxonomy: `{json.dumps(generation.get('stage_failure_taxonomy', {}))}`",
             ]
         )
     else:
@@ -142,6 +158,7 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
             "## Limitations",
             "",
             "- Synthetic evaluation sets are suitable for pipeline verification and regression checks, not real-world accuracy claims.",
+            "- Retrieval latency reflects a small local corpus in SQLite + NumPy exact search, not multi-tenant production scale.",
             "- Unless generation evaluation reports `status=completed` with a live model, end-to-end answer faithfulness and citation behavior remain unmeasured.",
             "- Human calibration against labelled claim entailment samples has not been performed.",
             "",
@@ -155,3 +172,82 @@ def write_report_from_file(json_path: Path, output_md: Path) -> Path:
     output_md.parent.mkdir(parents=True, exist_ok=True)
     output_md.write_text(generate_markdown_report(payload), encoding="utf-8")
     return output_md
+
+
+def _latest_result_json(results_dir: Path, prefix: str) -> Path | None:
+    matches = sorted(results_dir.glob(f"{prefix}_*.json"))
+    return matches[-1] if matches else None
+
+
+def check_readme_consistency(
+    readme_path: Path,
+    results_dir: Path,
+) -> tuple[bool, list[str]]:
+    """Ensure README hashes and reported retrieval metrics match latest generated JSON artifacts."""
+    errors: list[str] = []
+    if not readme_path.is_file():
+        return False, [f"Missing README at {readme_path}"]
+    readme_text = readme_path.read_text(encoding="utf-8")
+
+    val_path = _latest_result_json(results_dir, "benchmark_v2_validation")
+    test_path = _latest_result_json(results_dir, "benchmark_v2_test")
+    smoke_path = _latest_result_json(results_dir, "smoke_v1_smoke")
+    if not val_path or not test_path or not smoke_path:
+        return False, ["Missing one or more latest evaluation JSON artifacts."]
+
+    for label, path in (("smoke", smoke_path), ("validation", val_path), ("test", test_path)):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        ret = payload.get("retrieval", {})
+        ds_hash = ret.get("dataset_hash", "")
+        cfg_hash = ret.get("config_hash", "")
+        if ds_hash and ds_hash not in readme_text:
+            errors.append(f"README missing {label} dataset hash '{ds_hash}' from {path.name}")
+        if cfg_hash and cfg_hash not in readme_text:
+            errors.append(f"README missing {label} config hash '{cfg_hash}' from {path.name}")
+        hyb = ret.get("strategies", {}).get("hybrid", {})
+        for metric_key in ("recall_at_5", "mrr"):
+            stat = hyb.get(metric_key)
+            if stat:
+                expected_str = f"{stat['mean']:.4f}"
+                if expected_str not in readme_text:
+                    errors.append(
+                        f"README missing {label} hybrid {metric_key} '{expected_str}' from {path.name}"
+                    )
+        abst_f1 = hyb.get("abstention", {}).get("f1")
+        if abst_f1 is not None:
+            expected_f1 = f"{abst_f1:.4f}"
+            if expected_f1 not in readme_text:
+                errors.append(
+                    f"README missing {label} hybrid abstention F1 '{expected_f1}' from {path.name}"
+                )
+
+    return not errors, errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Generate or validate Knowledge Radar evaluation reports."
+    )
+    parser.add_argument(
+        "--check-readme", action="store_true", help="Verify README metrics match JSON artifacts."
+    )
+    parser.add_argument("--readme", default="README.md", help="Path to README.md.")
+    parser.add_argument("--results-dir", default="evaluation/results", help="Results directory.")
+    args = parser.parse_args()
+
+    if args.check_readme:
+        ok, errs = check_readme_consistency(Path(args.readme), Path(args.results_dir))
+        if not ok:
+            print("README consistency check FAILED:")
+            for err in errs:
+                print(f"  - {err}")
+            return 1
+        print("README consistency check PASSED.")
+        return 0
+
+    print("Nothing to do. Pass --check-readme.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

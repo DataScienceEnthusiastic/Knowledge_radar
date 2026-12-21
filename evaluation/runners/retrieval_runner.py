@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import UTC, datetime
@@ -277,9 +280,19 @@ def run_retrieval_evaluation(
                 "embedding_version": embedding_provider.model_version,
                 "reranker_model": reranker.model_name if reranker else None,
                 "llm_called": False,
+                "environment": {
+                    "platform": platform.platform(),
+                    "python_version": sys.version.split()[0],
+                    "processor": platform.processor() or "unknown",
+                    "cpu_count": os.cpu_count(),
+                    "model_cache_state": "warm_after_ingestion",
+                    "llm_included": False,
+                    "web_fetch_included": False,
+                },
                 "ingestion": {
                     "documents_total": ingested_total,
                     "documents_succeeded": ingested_ok,
+                    "chunks_total": container.chunk_repo.count_tenant_chunks(principal.tenant_id),
                     "success_rate": round(ingested_ok / max(ingested_total, 1), 4),
                     "total_ms": ingest_elapsed_ms,
                 },

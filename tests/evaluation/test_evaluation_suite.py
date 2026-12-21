@@ -60,11 +60,14 @@ def test_hand_calculated_metrics() -> None:
     assert diff["significant"] is True and diff["mean_diff"] > 0.5
 
     cm = citation_metrics(
-        cited_valid_doc_keys=["a.md"], cited_invalid_count=1, expected_doc_keys=["a.md", "b.md"]
+        cited_valid_doc_keys=["a.md", "a.md"],
+        cited_invalid_count=1,
+        expected_doc_keys=["a.md", "b.md"],
     )
-    assert cm["citation_precision"] == 0.5
+    assert cm["citation_precision"] == round(1 / 3, 4)
     assert cm["citation_recall"] == 0.5
-    assert cm["invalid_citation_rate"] == 0.5
+    assert cm["invalid_citation_rate"] == round(1 / 3, 4)
+    assert cm["duplicate_citation_count"] == 1
 
     fm = fact_metrics(
         "Patch v2.4.1 resolved issue.",
@@ -139,6 +142,137 @@ def test_runners_use_production_pipeline_without_oracle_ids() -> None:
     )
     assert gen_fake["status"] == "completed"
     assert gen_fake["llm_called"] is True
+    assert "abstention" in gen_fake
+    assert "stage_failure_taxonomy" in gen_fake
+
+
+@pytest.mark.evaluation
+def test_generation_citation_identity_when_title_differs_from_filename(tmp_path: Path) -> None:
+    import json
+
+    ds = tmp_path / "ds"
+    docs = ds / "documents"
+    docs.mkdir(parents=True)
+    # Heading title ("Totally Different Display Heading") != filename ("alpha_policy.md").
+    (docs / "alpha_policy.md").write_text(
+        "# Totally Different Display Heading\n\nAlpha SLA response target is 25 minutes.\n",
+        encoding="utf-8",
+    )
+    (ds / "manifest.json").write_text(
+        json.dumps(
+            {
+                "dataset_name": "cit_id_test",
+                "version": "1.0.0",
+                "dataset_type": "synthetic_smoke",
+                "document_count": 1,
+                "case_count": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (ds / "cases.jsonl").write_text(
+        json.dumps(
+            {
+                "id": "c1",
+                "split": "smoke",
+                "category": "factual",
+                "query": "Alpha SLA response target minutes",
+                "answerable": True,
+                "temporal": False,
+                "relevant_sources": ["alpha_policy.md"],
+                "relevant_evidence_substrings": ["25 minutes"],
+                "required_facts": ["25 minutes"],
+                "forbidden_facts": [],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    settings = Settings(min_dense_score=0.1, min_bm25_score=0.5)
+    res = run_generation_evaluation(
+        dataset_dir=ds,
+        split="smoke",
+        settings=settings,
+        embedding_provider=DeterministicTestEmbedder(dimension=64),
+        llm_client=FakeLLMClient(reply="Alpha SLA response target is 25 minutes [E1]."),
+        token_counter=make_regex_token_counter(),
+    )
+    assert res["citation_precision"]["mean"] == 1.0
+    assert res["citation_recall"]["mean"] == 1.0
+
+
+@pytest.mark.evaluation
+def test_dataset_hash_is_platform_stable_across_crlf_and_lf(tmp_path: Path) -> None:
+    from evaluation.datasets.validate import compute_dataset_hash
+
+    lf_dir = tmp_path / "lf"
+    crlf_dir = tmp_path / "crlf"
+    lf_dir.mkdir()
+    crlf_dir.mkdir()
+    sample = "line one\nline two\nline three\n"
+    (lf_dir / "doc.md").write_bytes(sample.encode("utf-8"))
+    (crlf_dir / "doc.md").write_bytes(sample.replace("\n", "\r\n").encode("utf-8"))
+    assert compute_dataset_hash(lf_dir) == compute_dataset_hash(crlf_dir)
+
+
+@pytest.mark.evaluation
+def test_evaluation_run_repository_and_readme_check(tmp_path: Path) -> None:
+    import json
+
+    from evaluation.report import check_readme_consistency
+
+    from knowledge_radar.domain.models import EvaluationRunRecord
+    from knowledge_radar.storage.database import Database
+    from knowledge_radar.storage.repositories import EvaluationRunRepository
+
+    db = Database(tmp_path / "eval_runs.db")
+    repo = EvaluationRunRepository(db)
+    repo.save(
+        EvaluationRunRecord(
+            run_id="eval_test_1",
+            git_commit="abc1234",
+            dataset_name="smoke_v1",
+            dataset_version="1.0.0",
+            dataset_hash="deadbeef00000000",
+            split="smoke",
+            config_hash="cafebabe00000000",
+            summary_metrics={"hybrid_recall_at_5": 1.0},
+        )
+    )
+    db.close()
+
+    res_dir = tmp_path / "results"
+    res_dir.mkdir()
+    for name in (
+        "smoke_v1_smoke_1.json",
+        "benchmark_v2_validation_1.json",
+        "benchmark_v2_test_1.json",
+    ):
+        (res_dir / name).write_text(
+            json.dumps(
+                {
+                    "retrieval": {
+                        "dataset_hash": "1111222233334444",
+                        "config_hash": "aaaabbbbccccdddd",
+                        "strategies": {
+                            "hybrid": {
+                                "recall_at_5": {"mean": 0.9500},
+                                "mrr": {"mean": 0.9100},
+                                "abstention": {"f1": 0.7500},
+                            }
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+    readme = tmp_path / "README.md"
+    readme.write_text("stale readme", encoding="utf-8")
+    ok, errs = check_readme_consistency(readme, res_dir)
+    assert not ok and errs
+    readme.write_text("1111222233334444 aaaabbbbccccdddd 0.9500 0.9100 0.7500", encoding="utf-8")
+    ok2, errs2 = check_readme_consistency(readme, res_dir)
+    assert ok2 and not errs2
 
 
 @pytest.mark.slow

@@ -25,17 +25,18 @@ from knowledge_radar.domain.models import (
 from knowledge_radar.errors import (
     ExtractionFailureError,
     KnowledgeRadarError,
+    NotFoundError,
     PayloadTooLargeError,
     QueueFullError,
     QuotaExceededError,
     ValidationError,
 )
-from knowledge_radar.ingestion.chunking import TokenCounter, chunk_document
-from knowledge_radar.ingestion.image import VisionProvider, extract_image
+from knowledge_radar.ingestion.chunking import TokenCounter, chunk_document, resolve_token_counter
+from knowledge_radar.ingestion.image import extract_image
 from knowledge_radar.ingestion.pdf import extract_pdf
 from knowledge_radar.ingestion.utils import detect_source_type_from_bytes
 from knowledge_radar.ingestion.webpage import extract_text_document, extract_webpage
-from knowledge_radar.ingestion.youtube import extract_youtube
+from knowledge_radar.ingestion.youtube import extract_youtube, is_youtube_url
 from knowledge_radar.logging import get_logger
 from knowledge_radar.retrieval.embeddings import EmbeddingProvider
 from knowledge_radar.storage.repositories import (
@@ -56,6 +57,7 @@ class IngestionRequest:
     file_bytes: bytes | None = None
     url: str | None = None
     idempotency_key: str | None = None
+    document_id: str | None = None
     logical_source_override: str | None = None
 
 
@@ -72,7 +74,6 @@ class IngestionService:
         job_repo: JobRepository,
         embedding_provider: EmbeddingProvider,
         http_client: HTTPFetcher | None = None,
-        vision_provider: VisionProvider | None = None,
         token_counter: TokenCounter | None = None,
         transcript_fetcher: Any = None,
     ) -> None:
@@ -88,7 +89,6 @@ class IngestionService:
             max_redirects=settings.web_max_redirects,
             allow_arbitrary_fetch=settings.allow_arbitrary_web_fetch,
         )
-        self.vision_provider = vision_provider
         self.token_counter = token_counter
         self.transcript_fetcher = transcript_fetcher
 
@@ -98,7 +98,9 @@ class IngestionService:
         )
         self._queue_slots = threading.BoundedSemaphore(settings.ingestion_queue_size)
         self._cancel_events: dict[str, threading.Event] = {}
+        self._tenant_active_jobs: dict[str, int] = {}
         self._cancel_lock = threading.Lock()
+        self._max_jobs_per_tenant = max(1, settings.ingestion_workers)
 
     def shutdown(self, wait: bool = True) -> None:
         self._executor.shutdown(wait=wait)
@@ -112,10 +114,8 @@ class IngestionService:
 
     def _resolve_source_type(self, req: IngestionRequest) -> SourceType:
         if req.url and req.url.strip():
-            lowered = req.url.lower()
-            if req.source_type == SourceType.YOUTUBE or (
-                "youtube.com/" in lowered or "youtu.be/" in lowered
-            ):
+            cleaned_url = req.url.strip()
+            if req.source_type == SourceType.YOUTUBE or is_youtube_url(cleaned_url):
                 return SourceType.YOUTUBE
             return SourceType.WEBPAGE
         if req.file_bytes is None:
@@ -156,7 +156,6 @@ class IngestionService:
                 filename=Path(req.filename or "image.png").name,
                 max_pixels=self.settings.max_image_pixels,
                 ocr_languages=self.settings.ocr_languages,
-                vision_provider=self.vision_provider,
             )
         if source_type == SourceType.TEXT:
             assert req.file_bytes is not None
@@ -209,6 +208,15 @@ class IngestionService:
                 status=JobStatus.QUEUED,
             )
             self.job_repo.create(job)
+        else:
+            stored_job = self.job_repo.get_job(principal.tenant_id, job.job_id)
+            if (cancel_event and cancel_event.is_set()) or (
+                stored_job is not None and stored_job.status == JobStatus.CANCELLED
+            ):
+                job.status = JobStatus.CANCELLED
+                job.finished_at = job.finished_at or datetime.now(UTC)
+                self.job_repo.update(job)
+                return job
 
         job.status = JobStatus.RUNNING
         job.progress = 0.1
@@ -222,9 +230,20 @@ class IngestionService:
                 self.job_repo.update(job)
                 return job
 
+            target_doc: DocumentRecord | None = None
+            if req.document_id:
+                target_doc = self.document_repo.get_document(principal.tenant_id, req.document_id)
+                if target_doc is None:
+                    raise NotFoundError("Target document not found for update.")
+
             extracted = self.extract_only(req)
-            if req.logical_source_override:
+            if target_doc is not None:
+                extracted.logical_source_key = target_doc.logical_source_key
+            elif req.logical_source_override:
                 extracted.logical_source_key = req.logical_source_override
+            elif extracted.source_type in (SourceType.PDF, SourceType.IMAGE, SourceType.TEXT):
+                # New file uploads create distinct logical documents unless explicitly updating an ID.
+                extracted.logical_source_key = f"{extracted.source_type.value}:{uuid.uuid4().hex}"
             job.progress = 0.4
             job.warnings = list(extracted.warnings)
             self.job_repo.update(job)
@@ -238,7 +257,9 @@ class IngestionService:
                 extracted.content_hash,
                 extracted.parser_version,
             )
-            if dup is not None:
+            if dup is not None and (
+                target_doc is None or dup[0].document_id == target_doc.document_id
+            ):
                 dup_doc, dup_ver = dup
                 job.status = JobStatus.SUCCEEDED
                 job.progress = 1.0
@@ -250,7 +271,7 @@ class IngestionService:
                 self.job_repo.update(job)
                 return job
 
-            existing_doc = self.document_repo.get_by_logical_source(
+            existing_doc = target_doc or self.document_repo.get_by_logical_source(
                 principal.tenant_id, extracted.logical_source_key
             )
             if existing_doc is None or existing_doc.is_deleted:
@@ -272,6 +293,22 @@ class IngestionService:
                 previous_chunks = 0
 
             version_id = f"ver_{uuid.uuid4().hex[:16]}"
+            active_counter: TokenCounter
+            tok_warning = None
+            if self.token_counter is not None:
+                active_counter = self.token_counter
+            else:
+                active_counter, tok_warning = resolve_token_counter(
+                    model_name=self.settings.embedding_model,
+                    cache_dir=self.settings.embedding_cache_dir,
+                    allow_approximate=True,
+                )
+            if tok_warning is not None:
+                extracted.warnings.append(tok_warning)
+                job.warnings = list(extracted.warnings)
+            extracted.metadata["tokenizer_name"] = active_counter.name
+            extracted.metadata["tokenizer_approximate"] = active_counter.is_approximate
+
             drafts = chunk_document(
                 extracted,
                 document_id=document_id,
@@ -280,7 +317,9 @@ class IngestionService:
                 max_tokens=self.settings.chunk_max_tokens,
                 overlap_tokens=self.settings.chunk_overlap_tokens,
                 max_chunks=self.settings.max_chunks_per_document,
-                token_counter=self.token_counter,
+                token_counter=active_counter,
+                embedding_model=self.settings.embedding_model,
+                cache_dir=self.settings.embedding_cache_dir,
             )
             job.progress = 0.65
             self.job_repo.update(job)
@@ -350,6 +389,12 @@ class IngestionService:
                 last_modified=extracted.last_modified,
             )
 
+            if cancel_event and cancel_event.is_set():
+                job.status = JobStatus.CANCELLED
+                job.finished_at = datetime.now(UTC)
+                self.job_repo.update(job)
+                return job
+
             self.document_repo.save_document_version_and_chunks(
                 document=document,
                 version=version,
@@ -408,6 +453,10 @@ class IngestionService:
                 return existing
 
         source_type = self._resolve_source_type(req)
+        with self._cancel_lock:
+            active_for_tenant = self._tenant_active_jobs.get(principal.tenant_id, 0)
+            if active_for_tenant >= self._max_jobs_per_tenant * 2:
+                raise QueueFullError("Tenant ingestion concurrency limit reached; retry shortly.")
         if not self._queue_slots.acquire(blocking=False):
             raise QueueFullError("Ingestion queue is full; retry shortly.")
 
@@ -429,6 +478,9 @@ class IngestionService:
         cancel_event = threading.Event()
         with self._cancel_lock:
             self._cancel_events[job.job_id] = cancel_event
+            self._tenant_active_jobs[principal.tenant_id] = (
+                self._tenant_active_jobs.get(principal.tenant_id, 0) + 1
+            )
 
         def _worker() -> None:
             try:
@@ -438,6 +490,11 @@ class IngestionService:
             finally:
                 with self._cancel_lock:
                     self._cancel_events.pop(job.job_id, None)
+                    remaining = self._tenant_active_jobs.get(principal.tenant_id, 1) - 1
+                    if remaining <= 0:
+                        self._tenant_active_jobs.pop(principal.tenant_id, None)
+                    else:
+                        self._tenant_active_jobs[principal.tenant_id] = remaining
                 self._queue_slots.release()
 
         self._executor.submit(_worker)
@@ -458,8 +515,8 @@ class IngestionService:
         return job
 
     def reindex_tenant(self, principal: Principal) -> int:
-        """Re-embed all active chunks for a tenant using the current embedding provider."""
-        _ver, chunks, _matrix = self.chunk_repo.load_tenant_vectors(principal.tenant_id)
+        """Re-embed all active chunks atomically against the captured tenant index version."""
+        captured_version, chunks, _matrix = self.chunk_repo.load_tenant_vectors(principal.tenant_id)
         if not chunks:
             return 0
         vectors = self.embedding_provider.embed_passages([c.text for c in chunks])
@@ -470,5 +527,6 @@ class IngestionService:
             embedding_model=self.embedding_provider.model_name,
             embedding_version=self.embedding_provider.model_version,
             embedding_dim=self.embedding_provider.dimension,
+            expected_index_version=captured_version,
         )
         return len(chunks)

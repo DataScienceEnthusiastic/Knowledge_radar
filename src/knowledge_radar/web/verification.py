@@ -1,4 +1,4 @@
-"""Temporal-intent classification, web page verification, authority ranking, and claim comparison."""
+"""Temporal-intent classification, chunked web verification, heuristic authority, and claim comparison."""
 
 from __future__ import annotations
 
@@ -23,21 +23,25 @@ from knowledge_radar.domain.models import (
 from knowledge_radar.errors import ExtractionFailureError, PayloadTooLargeError, SSRFError
 from knowledge_radar.generation.prompts import build_temporal_classifier_messages
 from knowledge_radar.generation.providers import LLMProviderClient
+from knowledge_radar.ingestion.chunking import RegexTokenCounter, chunk_document
 from knowledge_radar.ingestion.webpage import extract_webpage
 from knowledge_radar.logging import get_logger
+from knowledge_radar.retrieval.bm25 import BM25InvertedIndex
 from knowledge_radar.web.safe_http import HTTPFetcher
-from knowledge_radar.web.search import SearchProvider
+from knowledge_radar.web.search import SearchProvider, sanitize_search_query
 
 logger = get_logger("web.verification")
 
-# Static technical phrases containing words like "current", "version", or "status" must not trigger web search.
+# Strictly technical/document-scoped phrases; generic verbs ("explain", "describe") never cancel freshness.
 _STATIC_TECHNICAL_PATTERNS = (
     re.compile(
-        r"\b(?:direct|alternating|electric|eddy|leakage|bias|drain|plate)\s+current\b", re.I
+        r"\b(?:direct|alternating|electric|electrical|eddy|leakage|bias|drain|plate)\s+current\b",
+        re.I,
     ),
     re.compile(
-        r"\bcurrent\s+(?:limiter|source|mirror|density|loop|flow|transformer|voltage)\b", re.I
+        r"\bcurrent[- ](?:limiter|source|mirror|density|loop|flow|transformer|voltage)\b", re.I
     ),
+    re.compile(r"\bvoltage[- ]current\b", re.I),
     re.compile(r"\bhttp\s+status\s+codes?\b", re.I),
     re.compile(r"\bstatus\s+(?:code|register|flag|field|column|transition|machine)\b", re.I),
     re.compile(r"\b(?:version\s+control|semantic\s+versioning|multi[- ]version|mvcc)\b", re.I),
@@ -49,13 +53,12 @@ _STATIC_TECHNICAL_PATTERNS = (
         r"\b(?:according\s+to\s+(?:the\s+)?(?:document|pdf|report|article|video|transcript))\b",
         re.I,
     ),
-    re.compile(r"\b(?:explain|define|how\s+does|what\s+is\s+the\s+difference\s+between)\b", re.I),
 )
 
 _FRESHNESS_PATTERNS = (
     (
         re.compile(
-            r"\b(latest|newest|most\s+recent|up[- ]to[- ]date|right\s+now|today|this\s+(?:week|month|year)|currently)\b",
+            r"\b(latest|newest|most\s+recent|recent\s+changes?|up[- ]to[- ]date|right\s+now|today|this\s+(?:week|month|year)|currently)\b",
             re.I,
         ),
         0.75,
@@ -63,10 +66,10 @@ _FRESHNESS_PATTERNS = (
     ),
     (
         re.compile(
-            r"\bwho\s+is\s+(?:the\s+)?(?:ceo|cto|cfo|president|prime\s+minister|chair|founder|owner|leader)\b",
+            r"\bwho\s+is\s+(?:the\s+)?(?:current\s+)?(?:ceo|cto|cfo|president|prime\s+minister|chair|founder|owner|leader)\b",
             re.I,
         ),
-        0.70,
+        0.75,
         "mutable_role",
     ),
     (
@@ -95,6 +98,10 @@ _FRESHNESS_PATTERNS = (
     ),
 )
 
+_HISTORICAL_SCOPE_RE = re.compile(
+    r"\b(?:as\s+of\s+(?:the\s+)?(?:19\d{2}|20[0-2]\d)|in\s+(?:the\s+)?(?:19\d{2}|20[0-2]\d)\s+(?:paper|release|report|version|spec|edition|study))\b",
+    re.I,
+)
 _HISTORICAL_YEAR_RE = re.compile(r"\b(19\d{2}|20[0-2]\d)\b")
 
 _STOPWORDS = frozenset(
@@ -148,7 +155,8 @@ _NUMBER_UNIT_RE = re.compile(
 )
 _YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
 
-_OFFICIAL_SUFFIXES = (".gov", ".mil", ".edu")
+# Curated heuristic registries only; arbitrary docs.*/developer.*/.edu hosts are NOT trusted.
+_OFFICIAL_SUFFIXES = (".gov", ".mil")
 _REFERENCE_DOMAINS = (
     "wikipedia.org",
     "docs.python.org",
@@ -174,13 +182,20 @@ _MAJOR_PUBLICATIONS = (
 )
 
 
-def classify_source_authority(url: str) -> SourceAuthority:
-    host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+def classify_source_authority(
+    url: str,
+    *,
+    configured_official_domains: frozenset[str] | None = None,
+) -> SourceAuthority:
+    """Heuristic domain authority classifier evaluated strictly against the fetched host."""
+    host = (urlparse(url).hostname or "").lower().removeprefix("www.").rstrip(".")
     if not host:
         return SourceAuthority.UNKNOWN
-    if any(host.endswith(suffix) for suffix in _OFFICIAL_SUFFIXES):
+    if configured_official_domains and any(
+        host == d or host.endswith(f".{d}") for d in configured_official_domains
+    ):
         return SourceAuthority.OFFICIAL
-    if host.startswith(("docs.", "developer.", "spec.", "support.", "security.")):
+    if any(host.endswith(suffix) for suffix in _OFFICIAL_SUFFIXES):
         return SourceAuthority.OFFICIAL
     if any(host == d or host.endswith(f".{d}") for d in _REFERENCE_DOMAINS):
         return SourceAuthority.REFERENCE
@@ -203,9 +218,21 @@ def _deterministic_temporal_features(query: str, *, reference_year: int) -> Temp
     score = 0.0
     signals: list[str] = []
 
+    if _HISTORICAL_SCOPE_RE.search(cleaned):
+        years = [int(y) for y in _HISTORICAL_YEAR_RE.findall(cleaned)]
+        if years and max(years) < reference_year:
+            return TemporalDecision(
+                intent=TemporalIntent.HISTORICAL,
+                should_search_web=False,
+                confidence=0.82,
+                reason=f"Explicitly scoped to historical year {max(years)}.",
+                method="deterministic",
+                matched_signals=[f"historical_scope:{max(years)}"],
+            )
+
     for pat in _STATIC_TECHNICAL_PATTERNS:
         if pat.search(cleaned):
-            score -= 0.45
+            score -= 0.60
             signals.append(f"static:{pat.pattern[:28]}")
 
     for pat, weight, label in _FRESHNESS_PATTERNS:
@@ -269,7 +296,6 @@ async def classify_temporal_intent(
     year = reference_year if reference_year is not None else datetime.now(UTC).year
     det = _deterministic_temporal_features(query, reference_year=year)
 
-    # Only invoke optional LLM classifier when available and deterministic signal is ambiguous.
     if classifier_client is None or det.intent != TemporalIntent.AMBIGUOUS:
         return det
 
@@ -352,10 +378,7 @@ def compare_claim_texts(
     document_date: str | None = None,
     web_date: str | None = None,
 ) -> ClaimComparison:
-    """Compare a document statement and web statement by entity overlap, units, values, and polarity.
-
-    Avoids naive heuristics such as treating any two sentences containing '$' as conflicting.
-    """
+    """Compare a document statement and web statement by entity overlap, units, values, and polarity."""
     doc_tokens = _content_tokens(document_claim)
     web_tokens = _content_tokens(web_claim)
     shared = doc_tokens & web_tokens
@@ -382,7 +405,6 @@ def compare_claim_texts(
     doc_year = _parse_year(document_date, document_claim)
     web_year = _parse_year(web_date, web_claim)
 
-    # Compare matching units (e.g. usd vs usd, % vs %, ms vs ms) for genuine numerical disagreement.
     doc_by_unit: dict[str, set[float]] = {}
     for val, unit in doc_q:
         doc_by_unit.setdefault(unit, set()).add(val)
@@ -453,7 +475,7 @@ def compare_claim_texts(
 
 
 class WebVerifier:
-    """Discovers candidate URLs via SearchProvider, fetches real page content safely, and builds evidence."""
+    """Discovers URLs, fetches full pages safely, chunks them, and ranks chunks relevant to the query."""
 
     def __init__(
         self,
@@ -461,49 +483,81 @@ class WebVerifier:
         search_provider: SearchProvider,
         http_client: HTTPFetcher,
         max_candidates: int = 3,
-        max_chars_per_page: int = 4000,
+        max_extracted_chars: int = 200_000,
+        official_domains: frozenset[str] | None = None,
     ) -> None:
         self.search_provider = search_provider
         self.http_client = http_client
         self.max_candidates = max_candidates
-        self.max_chars_per_page = max_chars_per_page
+        self.max_extracted_chars = max_extracted_chars
+        self.official_domains = official_domains
 
     def discover_and_fetch(self, query: str) -> tuple[list[WebSource], list[str]]:
-        """Run search discovery and fetch actual page bodies through the SSRF-safe HTTP client.
-
-        Snippets alone are never returned as verified web evidence.
-        """
+        """Run search discovery with minimized query, fetch full pages safely, and pick relevant chunks."""
         warnings: list[str] = []
-        candidates = self.search_provider.search(query, max_results=self.max_candidates)
+        search_query = sanitize_search_query(query)
+        if not search_query:
+            return [], ["Query contained no safe terms for external web search."]
+        candidates = self.search_provider.search(search_query, max_results=self.max_candidates)
         if not candidates:
             return [], ["Web search returned no candidate URLs."]
 
         sources: list[WebSource] = []
+        counter = RegexTokenCounter()
         for cand in candidates:
             try:
                 extracted = extract_webpage(
                     cand.url,
                     http_client=self.http_client,
-                    max_extracted_chars=self.max_chars_per_page * 4,
+                    max_extracted_chars=self.max_extracted_chars,
                 )
             except (SSRFError, ExtractionFailureError, PayloadTooLargeError) as exc:
                 warnings.append(f"Skipped candidate URL '{cand.url}': {exc.message}")
                 continue
-            body_text = "\n".join(b.text for b in extracted.blocks).strip()
-            if not body_text:
+            warnings.extend(w.message for w in extracted.warnings)
+            draft_chunks = chunk_document(
+                extracted,
+                document_id=f"web_{extracted.content_hash[:12]}",
+                document_version_id=extracted.content_hash[:12],
+                target_tokens=300,
+                max_tokens=450,
+                overlap_tokens=40,
+                token_counter=counter,
+            )
+            if not draft_chunks:
                 warnings.append(f"Candidate URL '{cand.url}' yielded no static article text.")
                 continue
-            clipped = body_text[: self.max_chars_per_page]
-            canonical = extracted.canonical_url or cand.url
-            authority = classify_source_authority(canonical)
+
+            # Rank chunks across the entire page so relevant facts near the end are not truncated away.
+            bm25 = BM25InvertedIndex.build([d.text for d in draft_chunks])
+            top_hits = bm25.search(query, top_k=3)
+            if top_hits:
+                selected_chunks = [draft_chunks[idx].text for idx, _score in top_hits]
+            else:
+                selected_chunks = [draft_chunks[0].text]
+            selected_text = "\n\n".join(selected_chunks).strip()
+
+            final_url = str(
+                extracted.metadata.get("final_url") or extracted.canonical_url or cand.url
+            )
+            canonical = extracted.canonical_url or final_url
+            # Authority is always evaluated against the validated fetched host, never a claimed canonical tag.
+            authority = classify_source_authority(
+                final_url,
+                configured_official_domains=self.official_domains,
+            )
             sources.append(
                 WebSource(
                     url=cand.url,
                     canonical_url=canonical,
+                    fetched_url=str(extracted.metadata.get("fetched_url") or cand.url),
+                    final_url=final_url,
+                    claimed_canonical_url=extracted.metadata.get("claimed_canonical_url"),
                     title=extracted.title or cand.title,
                     snippet=cand.snippet,
-                    content=clipped,
+                    content=selected_text,
                     published_at=extracted.published_at,
+                    modified_at=extracted.modified_at,
                     fetched_at=extracted.fetched_at or datetime.now(UTC).isoformat(),
                     authority=authority,
                     content_hash=extracted.content_hash,
@@ -511,7 +565,6 @@ class WebVerifier:
                 )
             )
 
-        # Rank more authoritative and more recently dated sources first.
         authority_rank = {
             SourceAuthority.OFFICIAL: 3,
             SourceAuthority.REFERENCE: 2,
@@ -542,14 +595,16 @@ class WebVerifier:
                 document_version_id=src.content_hash[:12],
                 source_type=SourceType.WEBPAGE,
                 source_label=src.title,
-                canonical_url=src.canonical_url,
+                canonical_url=src.final_url or src.canonical_url,
                 page_number=1,
                 parser_name="bs4_html",
-                parser_version="3.0.0",
+                parser_version="3.1.0",
                 extraction_method="web_fetch",
                 published_at=src.published_at,
+                modified_at=src.modified_at,
                 fetched_at=src.fetched_at,
                 authority=src.authority,
+                offset_quality="approximate",
             )
             items.append(
                 EvidenceItem(

@@ -11,7 +11,6 @@ from knowledge_radar.generation.providers import LLMProviderClient
 from knowledge_radar.generation.router import LLMRouter, ProviderCircuitBreaker
 from knowledge_radar.generation.verification import ClaimVerifier
 from knowledge_radar.ingestion.chunking import TokenCounter
-from knowledge_radar.ingestion.image import VisionProvider
 from knowledge_radar.ingestion.service import IngestionService
 from knowledge_radar.retrieval.embeddings import EmbeddingProvider, FastEmbedProvider
 from knowledge_radar.retrieval.hybrid import HybridRetriever
@@ -23,12 +22,11 @@ from knowledge_radar.storage.database import Database
 from knowledge_radar.storage.repositories import (
     ChunkRepository,
     DocumentRepository,
-    EvaluationRunRepository,
     JobRepository,
     PrincipalRepository,
     SessionRepository,
 )
-from knowledge_radar.web.safe_http import HTTPFetcher, SafeHTTPClient
+from knowledge_radar.web.safe_http import DEFAULT_ALLOWED_PORTS, HTTPFetcher, SafeHTTPClient
 from knowledge_radar.web.search import DuckDuckGoSearchProvider, SearchProvider
 from knowledge_radar.web.verification import WebVerifier
 
@@ -43,7 +41,6 @@ class AppContainer:
     chunk_repo: ChunkRepository
     session_repo: SessionRepository
     job_repo: JobRepository
-    eval_repo: EvaluationRunRepository
     embedding_provider: EmbeddingProvider
     reranker: RerankerProvider | None
     retriever: HybridRetriever
@@ -69,7 +66,6 @@ def build_container(
     reranker: RerankerProvider | None = None,
     http_client: HTTPFetcher | None = None,
     search_provider: SearchProvider | None = None,
-    vision_provider: VisionProvider | None = None,
     token_counter: TokenCounter | None = None,
     default_llm_client: LLMProviderClient | None = None,
     claim_verifier: ClaimVerifier | None = None,
@@ -83,7 +79,6 @@ def build_container(
     chunk_repo = ChunkRepository(db)
     session_repo = SessionRepository(db, ttl_seconds=cfg.session_ttl_seconds)
     job_repo = JobRepository(db)
-    eval_repo = EvaluationRunRepository(db)
 
     emb_provider: EmbeddingProvider = embedding_provider or FastEmbedProvider(
         model_name=cfg.embedding_model,
@@ -108,6 +103,7 @@ def build_container(
         max_response_bytes=cfg.web_max_response_bytes,
         max_redirects=cfg.web_max_redirects,
         allow_arbitrary_fetch=cfg.allow_arbitrary_web_fetch,
+        allowed_ports=None if cfg.allow_nonstandard_web_ports else DEFAULT_ALLOWED_PORTS,
     )
     search: SearchProvider = search_provider or DuckDuckGoSearchProvider()
     web_verifier = WebVerifier(
@@ -123,7 +119,6 @@ def build_container(
         job_repo=job_repo,
         embedding_provider=emb_provider,
         http_client=safe_http,
-        vision_provider=vision_provider,
         token_counter=token_counter,
         transcript_fetcher=transcript_fetcher,
     )
@@ -160,7 +155,6 @@ def build_container(
         chunk_repo=chunk_repo,
         session_repo=session_repo,
         job_repo=job_repo,
-        eval_repo=eval_repo,
         embedding_provider=emb_provider,
         reranker=active_reranker,
         retriever=retriever,

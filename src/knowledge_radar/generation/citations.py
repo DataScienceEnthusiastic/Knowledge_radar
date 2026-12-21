@@ -68,6 +68,8 @@ def validate_citations(
                 evidence_id=item.evidence_id,
                 valid=True,
                 document_id=item.document_id,
+                logical_source_key=prov.original_filename or prov.canonical_url or item.document_id,
+                original_filename=prov.original_filename,
                 source_label=prov.source_label,
                 source_type=prov.source_type,
                 page_number=prov.page_number,
@@ -78,7 +80,11 @@ def validate_citations(
                 start_time_seconds=prov.start_time_seconds,
                 end_time_seconds=prov.end_time_seconds,
                 published_at=prov.published_at,
+                modified_at=prov.modified_at,
                 authority=prov.authority,
+                bbox=prov.bbox,
+                link_targets=list(prov.link_targets),
+                offset_quality=prov.offset_quality,
                 excerpt=excerpt,
             )
         )

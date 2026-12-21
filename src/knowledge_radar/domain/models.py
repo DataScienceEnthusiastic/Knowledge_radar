@@ -65,8 +65,12 @@ class Provenance(BaseModel):
     extraction_method: str = ""
     ocr_confidence: float | None = None
     published_at: str | None = None
+    modified_at: str | None = None
     fetched_at: str | None = None
     authority: SourceAuthority | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    link_targets: list[str] = Field(default_factory=list)
+    offset_quality: str = "exact"
 
 
 class ExtractedBlock(BaseModel):
@@ -85,6 +89,8 @@ class ExtractedBlock(BaseModel):
     char_end: int = 0
     extraction_method: str = "native"
     ocr_confidence: float | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    link_targets: list[str] = Field(default_factory=list)
 
 
 class ExtractedDocument(BaseModel):
@@ -105,6 +111,7 @@ class ExtractedDocument(BaseModel):
     etag: str | None = None
     last_modified: str | None = None
     published_at: str | None = None
+    modified_at: str | None = None
     fetched_at: str | None = None
 
 
@@ -191,6 +198,8 @@ class Citation(BaseModel):
     evidence_id: str
     valid: bool
     document_id: str | None = None
+    logical_source_key: str | None = None
+    original_filename: str | None = None
     source_label: str | None = None
     source_type: SourceType | None = None
     page_number: int | None = None
@@ -201,7 +210,11 @@ class Citation(BaseModel):
     start_time_seconds: float | None = None
     end_time_seconds: float | None = None
     published_at: str | None = None
+    modified_at: str | None = None
     authority: SourceAuthority | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    link_targets: list[str] = Field(default_factory=list)
+    offset_quality: str | None = None
     excerpt: str | None = None
     reason: str | None = None
 
@@ -226,10 +239,14 @@ class VerificationResult(BaseModel):
 class WebSource(BaseModel):
     url: str
     canonical_url: str
+    fetched_url: str | None = None
+    final_url: str | None = None
+    claimed_canonical_url: str | None = None
     title: str
     snippet: str
     content: str
     published_at: str | None = None
+    modified_at: str | None = None
     fetched_at: str
     authority: SourceAuthority = SourceAuthority.UNKNOWN
     content_hash: str

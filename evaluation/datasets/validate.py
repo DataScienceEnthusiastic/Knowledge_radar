@@ -22,13 +22,21 @@ _REQUIRED_CASE_FIELDS = (
 )
 
 
+_TEXT_EXTENSIONS = frozenset({".md", ".txt", ".json", ".jsonl", ".csv", ".yaml", ".yml"})
+
+
 def compute_dataset_hash(dataset_dir: Path) -> str:
-    """Deterministic SHA-256 over all files inside a dataset directory."""
+    """Platform-stable SHA-256 over dataset files (LF-normalized for text files)."""
     hasher = hashlib.sha256()
     for path in sorted(p for p in dataset_dir.rglob("*") if p.is_file()):
         rel = path.relative_to(dataset_dir).as_posix()
         hasher.update(rel.encode("utf-8"))
-        hasher.update(path.read_bytes())
+        hasher.update(b"\x00")
+        raw = path.read_bytes()
+        if path.suffix.lower() in _TEXT_EXTENSIONS:
+            raw = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        hasher.update(raw)
+        hasher.update(b"\x00")
     return hasher.hexdigest()[:16]
 
 

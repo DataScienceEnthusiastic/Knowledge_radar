@@ -504,16 +504,6 @@ class ChunkRepository(VectorChunkStore):
             ).fetchone()
         return int(row["index_version"]) if row else 0
 
-    def get_index_metadata(self, tenant_id: str) -> dict[str, Any] | None:
-        with self.db.connection() as conn:
-            row = conn.execute(
-                "SELECT * FROM tenant_index_state WHERE tenant_id = ?;",
-                (tenant_id,),
-            ).fetchone()
-        if row is None:
-            return None
-        return dict(row)
-
     def load_tenant_vectors(
         self,
         tenant_id: str,
@@ -594,10 +584,25 @@ class ChunkRepository(VectorChunkStore):
         embedding_model: str,
         embedding_version: str,
         embedding_dim: int,
+        expected_index_version: int | None = None,
     ) -> None:
         now = _now_iso()
         matrix = np.asarray(embeddings, dtype=np.float32)
         with self.db.transaction() as conn:
+            if expected_index_version is not None:
+                row = conn.execute(
+                    "SELECT index_version FROM tenant_index_state WHERE tenant_id = ?;",
+                    (tenant_id,),
+                ).fetchone()
+                current_version = int(row["index_version"]) if row else 0
+                if current_version != expected_index_version:
+                    raise EmbeddingIndexMismatchError(
+                        "Tenant index changed concurrently during reindex; retry operation.",
+                        details={
+                            "expected_version": expected_index_version,
+                            "current_version": current_version,
+                        },
+                    )
             conn.executemany(
                 """
                 UPDATE chunks

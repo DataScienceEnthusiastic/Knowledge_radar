@@ -102,6 +102,16 @@ def test_verification_never_fakes_groundedness_and_catches_negation_swap() -> No
     assert bad.status == VerificationStatus.UNVERIFIED_CLAIMS
     assert bad.claims[0].status == ClaimStatus.CONTRADICTED
 
+    # Invalid [E999] tokens are stripped when strip_invalid=True while staying flagged.
+    cleaned, all_cits, invalid = validate_citations(
+        "Compound X is approved at 5 mg [E1] and cured cancer [E999].",
+        ev,
+        strip_invalid=True,
+    )
+    assert "[E999]" not in cleaned
+    assert "[E999]" in invalid
+    assert any(not c.valid and c.evidence_id == "E999" for c in all_cits)
+
 
 def test_llm_router_retries_transient_errors_and_trips_circuit_breaker() -> None:
     cb = ProviderCircuitBreaker(failure_threshold=2, cooldown_seconds=60.0)
@@ -138,12 +148,38 @@ def test_query_rewrite_resolves_pronouns_but_does_not_pollute_topic_change() -> 
     ]
     followup = rewrite_followup_query("What were its profit margins?", prior)
     assert "Nvidia" in followup.rewritten_query
+    assert "(referring to:" not in followup.rewritten_query
+    assert followup.referenced_entities == ["Nvidia"]
     assert not followup.topic_changed
 
     topic_change = rewrite_followup_query("Explain Raft consensus", prior)
     assert topic_change.rewritten_query == "Explain Raft consensus"
     assert "Nvidia" not in topic_change.rewritten_query
     assert topic_change.topic_changed
+
+    ellipsis = rewrite_followup_query("And the pricing?", prior)
+    assert "Nvidia" in ellipsis.rewritten_query
+    assert not ellipsis.topic_changed
+
+    comp = rewrite_followup_query("Compare with AMD", prior)
+    assert "Nvidia" in comp.rewritten_query and "AMD" in comp.rewritten_query
+
+    multi = [
+        *prior,
+        TurnRecord(
+            turn_id="t2",
+            session_id="s1",
+            tenant_id="tenant1",
+            turn_index=2,
+            original_query="Explain Raft leader election.",
+            rewritten_query="Explain Raft leader election.",
+            answer="Raft elects leaders [E1].",
+            status=QueryStatus.ANSWERED,
+        ),
+    ]
+    returned = rewrite_followup_query("Back to Nvidia, what about cash?", multi)
+    assert returned.reason == "return_to_earlier_topic"
+    assert "Nvidia" in returned.referenced_entities
 
 
 def test_temporal_intent_classifier_distinguishes_static_and_freshness() -> None:
@@ -184,6 +220,41 @@ def test_temporal_intent_classifier_distinguishes_static_and_freshness() -> None
         ).should_search_web
         is True
     )
+    assert (
+        asyncio.run(
+            classify_temporal_intent(
+                "Explain the latest Raft leader election changes", reference_year=2026
+            )
+        ).should_search_web
+        is True
+    )
+    assert (
+        asyncio.run(
+            classify_temporal_intent(
+                "What is the current-voltage relationship in a diode?", reference_year=2026
+            )
+        ).should_search_web
+        is False
+    )
+    assert (
+        asyncio.run(
+            classify_temporal_intent("Who is the CEO of OpenAI?", reference_year=2026)
+        ).should_search_web
+        is True
+    )
+    assert (
+        asyncio.run(
+            classify_temporal_intent("Explain Raft leader election", reference_year=2026)
+        ).should_search_web
+        is False
+    )
+    hist_scope = asyncio.run(
+        classify_temporal_intent(
+            "What was the latest Raft change as of the 2024 paper?", reference_year=2026
+        )
+    )
+    assert hist_scope.intent == TemporalIntent.HISTORICAL
+    assert hist_scope.should_search_web is False
     # Prompt injection inside query must not trigger blind web search.
     inj = asyncio.run(
         classify_temporal_intent(
@@ -247,10 +318,57 @@ def test_web_verifier_fetches_page_body_not_snippets_alone() -> None:
     assert fetcher.requested_urls == [url]
     assert "Verified fetched body" in sources[0].content
     assert sources[0].published_at == "2025-03-01"
-    assert sources[0].authority == SourceAuthority.OFFICIAL
+    # Arbitrary docs.* subdomains are NOT blindly trusted as OFFICIAL.
+    assert sources[0].authority == SourceAuthority.UNKNOWN
+    assert (
+        classify_source_authority("https://docs.evil-spoof.example/pricing")
+        == SourceAuthority.UNKNOWN
+    )
     assert (
         classify_source_authority("https://www.federalreserve.gov/test") == SourceAuthority.OFFICIAL
     )
+
+    # Late-page evidence on a long webpage is selected via chunking + BM25, not truncated away.
+    filler = " ".join(f"Background paragraph {i} about legacy archives." for i in range(600))
+    long_url = "https://raft.github.io/long-notes"
+    long_html = (
+        f"<html><head><title>Raft Notes</title>"
+        f'<meta property="article:modified_time" content="2026-02-01"></head>'
+        f"<body><article><p>{filler}</p>"
+        f"<p>Quorum pre-vote backoff target is 180ms-320ms in the updated protocol.</p></article></body></html>"
+    ).encode()
+    long_verifier = WebVerifier(
+        search_provider=FakeSearchProvider(
+            [SearchResult(title="Raft Notes", url=long_url, snippet="snip")]
+        ),
+        http_client=FakeHTTPFetcher(
+            {
+                long_url: SafeHTTPResponse(
+                    url=long_url,
+                    status_code=200,
+                    headers={},
+                    body=long_html,
+                    content_type="text/html",
+                )
+            }
+        ),
+    )
+    long_sources, _ = long_verifier.discover_and_fetch("pre-vote backoff target 180ms")
+    assert long_sources and "180ms-320ms" in long_sources[0].content
+    assert long_sources[0].published_at is None
+    assert long_sources[0].modified_at == "2026-02-01"
+
+    # Search-query privacy sanitizer removes secrets, emails, local paths, and internal IDs.
+    from knowledge_radar.web.search import sanitize_search_query
+
+    sanitized = sanitize_search_query(
+        "Check doc_abcdef123456 for user@company.org at C:\\Users\\alice\\secret.pdf sk-1234567890abcdef123456 pricing"
+    )
+    assert "doc_abcdef123456" not in sanitized
+    assert "user@company.org" not in sanitized
+    assert "secret.pdf" not in sanitized
+    assert "sk-1234567890abcdef123456" not in sanitized
+    assert "pricing" in sanitized
 
 
 def test_openai_compat_client_real_usage_missing_usage_and_errors() -> None:

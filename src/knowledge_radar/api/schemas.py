@@ -56,6 +56,21 @@ class DocumentResponse(BaseModel):
     updated_at: datetime
 
 
+class DocumentVersionResponse(BaseModel):
+    version_id: str
+    document_id: str
+    version_number: int
+    content_hash: str
+    parser_name: str
+    parser_version: str
+    extraction_status: ExtractionStatus
+    warnings: list[ExtractionWarning] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    etag: str | None = None
+    last_modified: str | None = None
+    created_at: datetime
+
+
 class JobResponse(BaseModel):
     job_id: str
     source_type: SourceType

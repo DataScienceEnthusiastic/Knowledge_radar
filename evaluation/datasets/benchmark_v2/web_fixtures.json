@@ -20,11 +20,33 @@
       "snippet": "Target range policy update.",
       "body": "The Federal Open Market Committee maintained the federal funds target range at 4.25 to 4.50 percent.",
       "published_at": "2025-01-29"
+    },
+    {
+      "title": "Long Raft Leader Election Notes",
+      "url": "https://raft.github.io/election-changes-2026",
+      "snippet": "Overview of consensus updates.",
+      "body": "Section 1 documents historical release notes, migration checklists, and archival notices. Section 2 documents historical release notes, migration checklists, and archival notices. Section 3 documents historical release notes, migration checklists, and archival notices. Section 4 documents historical release notes, migration checklists, and archival notices. Section 5 documents historical release notes, migration checklists, and archival notices. Section 6 documents historical release notes, migration checklists, and archival notices. Section 7 documents historical release notes, migration checklists, and archival notices. Section 8 documents historical release notes, migration checklists, and archival notices. Section 9 documents historical release notes, migration checklists, and archival notices. Section 10 documents historical release notes, migration checklists, and archival notices. Section 11 documents historical release notes, migration checklists, and archival notices. Section 12 documents historical release notes, migration checklists, and archival notices. Section 13 documents historical release notes, migration checklists, and archival notices. Section 14 documents historical release notes, migration checklists, and archival notices. Section 15 documents historical release notes, migration checklists, and archival notices. Section 16 documents historical release notes, migration checklists, and archival notices. Section 17 documents historical release notes, migration checklists, and archival notices. Section 18 documents historical release notes, migration checklists, and archival notices. Section 19 documents historical release notes, migration checklists, and archival notices. Section 20 documents historical release notes, migration checklists, and archival notices. Section 21 documents historical release notes, migration checklists, and archival notices. Section 22 documents historical release notes, migration checklists, and archival notices. Section 23 documents historical release notes, migration checklists, and archival notices. Section 24 documents historical release notes, migration checklists, and archival notices. Section 25 documents historical release notes, migration checklists, and archival notices. Section 26 documents historical release notes, migration checklists, and archival notices. Section 27 documents historical release notes, migration checklists, and archival notices. Section 28 documents historical release notes, migration checklists, and archival notices. Section 29 documents historical release notes, migration checklists, and archival notices. Section 30 documents historical release notes, migration checklists, and archival notices. Section 31 documents historical release notes, migration checklists, and archival notices. Section 32 documents historical release notes, migration checklists, and archival notices. Section 33 documents historical release notes, migration checklists, and archival notices. Section 34 documents historical release notes, migration checklists, and archival notices. Section 35 documents historical release notes, migration checklists, and archival notices. Section 36 documents historical release notes, migration checklists, and archival notices. Section 37 documents historical release notes, migration checklists, and archival notices. Section 38 documents historical release notes, migration checklists, and archival notices. Section 39 documents historical release notes, migration checklists, and archival notices. Section 40 documents historical release notes, migration checklists, and archival notices. Section 41 documents historical release notes, migration checklists, and archival notices. Section 42 documents historical release notes, migration checklists, and archival notices. Section 43 documents historical release notes, migration checklists, and archival notices. Section 44 documents historical release notes, migration checklists, and archival notices. Section 45 documents historical release notes, migration checklists, and archival notices. Section 46 documents historical release notes, migration checklists, and archival notices. Section 47 documents historical release notes, migration checklists, and archival notices. Section 48 documents historical release notes, migration checklists, and archival notices. Section 49 documents historical release notes, migration checklists, and archival notices. Section 50 documents historical release notes, migration checklists, and archival notices. Section 51 documents historical release notes, migration checklists, and archival notices. Section 52 documents historical release notes, migration checklists, and archival notices. Section 53 documents historical release notes, migration checklists, and archival notices. Section 54 documents historical release notes, migration checklists, and archival notices. Section 55 documents historical release notes, migration checklists, and archival notices. Section 56 documents historical release notes, migration checklists, and archival notices. Section 57 documents historical release notes, migration checklists, and archival notices. Section 58 documents historical release notes, migration checklists, and archival notices. Section 59 documents historical release notes, migration checklists, and archival notices. Section 60 documents historical release notes, migration checklists, and archival notices. Section 61 documents historical release notes, migration checklists, and archival notices. Section 62 documents historical release notes, migration checklists, and archival notices. Section 63 documents historical release notes, migration checklists, and archival notices. Section 64 documents historical release notes, migration checklists, and archival notices. Section 65 documents historical release notes, migration checklists, and archival notices. Section 66 documents historical release notes, migration checklists, and archival notices. Section 67 documents historical release notes, migration checklists, and archival notices. Section 68 documents historical release notes, migration checklists, and archival notices. Section 69 documents historical release notes, migration checklists, and archival notices. Latest Raft leader election guidance introduces pre-vote check quorum verification with randomized backoff window 180ms-320ms.",
+      "modified_at": "2026-02-10"
+    },
+    {
+      "title": "Spoofed Python Docs Mirror",
+      "url": "https://attacker.example/python-mirror",
+      "canonical_claim": "https://docs.python.org/3/library/sqlite3.html",
+      "snippet": "Mirror claiming official status.",
+      "body": "Unofficial commentary claiming to be the official Python documentation."
     }
   ],
   "temporal_cases": [
     {
       "query": "What is the latest pricing for Knowledge Radar Pro Developer Plan?",
+      "should_search_web": true
+    },
+    {
+      "query": "Explain the latest Raft leader election changes",
+      "should_search_web": true
+    },
+    {
+      "query": "Who is the CEO of OpenAI?",
       "should_search_web": true
     },
     {
@@ -48,7 +70,19 @@
       "should_search_web": false
     },
     {
+      "query": "What is the current-voltage relationship in a diode?",
+      "should_search_web": false
+    },
+    {
       "query": "How does a direct current limiter protect a circuit?",
+      "should_search_web": false
+    },
+    {
+      "query": "Explain Raft leader election",
+      "should_search_web": false
+    },
+    {
+      "query": "What was the latest Raft change as of the 2024 paper?",
       "should_search_web": false
     },
     {
@@ -82,6 +116,16 @@
     {
       "document_claim": "PostgreSQL MVCC snapshot reads take 14 ms on average.",
       "web_claim": "Average snapshot reads on PostgreSQL MVCC complete in 14 ms.",
+      "is_conflict": false
+    },
+    {
+      "document_claim": "Gateway SLA target is 99.95% uptime across us-east-1.",
+      "web_claim": "Gateway SLA target is 99.50% uptime across us-east-1.",
+      "is_conflict": true
+    },
+    {
+      "document_claim": "Cloud alpha subscription costs $40 per seat monthly.",
+      "web_claim": "Desktop backup appliance retails for $400 one time.",
       "is_conflict": false
     }
   ]

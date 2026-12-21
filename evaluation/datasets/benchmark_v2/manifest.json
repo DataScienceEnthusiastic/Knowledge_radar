@@ -1,28 +1,29 @@
 {
   "dataset_name": "benchmark_v2",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "dataset_type": "synthetic_engineering_benchmark",
   "intended_use": "Ablation, regression, and leakage-free pipeline comparison; NOT independently curated real-world data.",
   "split_method": "connected_component_source_family_split",
-  "document_count": 63,
-  "case_count": 129,
+  "document_count": 76,
+  "case_count": 156,
   "splits": {
-    "validation": 66,
-    "test": 63
+    "test": 77,
+    "validation": 79
   },
   "categories": {
-    "ambiguous": 1,
+    "ambiguous": 6,
     "comparison": 15,
     "entity-specific": 15,
-    "exact_identifier": 1,
+    "exact_identifier": 3,
     "factual": 20,
     "keyword-heavy": 20,
+    "long_doc_late_evidence": 2,
     "multi-hop": 15,
-    "ocr_degraded": 1,
-    "security_injection": 1,
+    "ocr_degraded": 3,
+    "security_injection": 6,
     "semantic": 20,
-    "table": 1,
+    "table": 3,
     "temporal": 15,
-    "unanswerable": 4
+    "unanswerable": 13
   }
 }

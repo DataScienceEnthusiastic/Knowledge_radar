@@ -97,7 +97,23 @@ class Settings(BaseSettings):
     trusted_hosts: list[str] = Field(
         default_factory=lambda: ["127.0.0.1", "localhost", "testserver"]
     )
-    allow_byok: bool = True
+    # Fail closed: BYOK and arbitrary model overrides require explicit opt-in.
+    allow_byok: bool = False
+    allow_arbitrary_models: bool = False
+    allow_local_custom_provider: bool = False
+    allow_nonstandard_web_ports: bool = False
+    model_allowlist: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            "gemini": ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"],
+            "openrouter": [
+                "meta-llama/llama-3.3-70b-instruct:free",
+                "google/gemma-2-9b-it:free",
+            ],
+            "nvidia": ["meta/llama-3.3-70b-instruct"],
+            "ollama": ["qwen2.5-coder:3b", "llama3.2:3b", "mistral:7b"],
+            "custom": [],
+        }
+    )
 
     # Storage
     data_dir: Path = Path("data")
@@ -160,10 +176,11 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = Field(default=1024, ge=64, le=8192)
     llm_circuit_failure_threshold: int = Field(default=3, ge=1, le=20)
     llm_circuit_cooldown_seconds: float = Field(default=30.0, ge=1.0, le=600.0)
-    prompt_version: str = "kr-rag-v2.0"
+    prompt_version: str = "kr-rag-v2.1"
 
-    # Verification
+    # Temporal & verification
     verification_mode: VerificationMode = VerificationMode.NONE
+    enable_temporal_llm_classifier: bool = False
 
     # Web verification
     web_search_enabled: bool = True
@@ -181,6 +198,8 @@ class Settings(BaseSettings):
     history_window_turns: int = Field(default=4, ge=0, le=20)
     history_max_tokens: int = Field(default=900, ge=100, le=8000)
     rate_limit_requests_per_minute: int = Field(default=60, ge=1, le=10_000)
+    max_concurrent_queries_per_tenant: int = Field(default=4, ge=1, le=64)
+    max_tokens_per_minute_per_tenant: int = Field(default=120_000, ge=1000, le=10_000_000)
 
     enable_diagnostics: bool = True
     log_level: str = "INFO"
@@ -193,6 +212,12 @@ class Settings(BaseSettings):
             raise ValueError("chunk_max_tokens must be >= chunk_target_tokens.")
         if self.chunk_overlap_tokens >= self.chunk_target_tokens:
             raise ValueError("chunk_overlap_tokens must be < chunk_target_tokens.")
+        is_prod = self.env.strip().lower() in ("prod", "production")
+        if is_prod and self.auth_mode == AuthMode.LOCAL:
+            raise ValueError(
+                "Production environment cannot use KR_AUTH_MODE=local. "
+                "Set KR_AUTH_MODE=api_key with strong API keys."
+            )
         if self.auth_mode == AuthMode.LOCAL and not is_loopback_host(self.host):
             raise ValueError(
                 f"Local auth mode can only bind to loopback hosts, got '{self.host}'. "
@@ -204,9 +229,30 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "KR_AUTH_MODE=api_key requires at least one entry in KR_API_KEYS_JSON."
                 )
-        if self.auth_mode != AuthMode.LOCAL and self.allow_byok and self.env != "local":
-            self.allow_byok = False
+            weak_placeholders = {"replace-with-strong-random-key", "changeme", "secret", "test"}
+            for entry in parsed:
+                key_val = str(entry["key"]).strip()
+                if is_prod and (key_val.lower() in weak_placeholders or len(key_val) < 16):
+                    raise ValueError(
+                        "Production API keys must be at least 16 characters and not placeholder values."
+                    )
+        if self.custom_llm_base_url.strip():
+            lowered_url = self.custom_llm_base_url.strip().lower()
+            if not lowered_url.startswith("https://") and not self.allow_local_custom_provider:
+                raise ValueError(
+                    "KR_CUSTOM_LLM_BASE_URL must use HTTPS unless KR_ALLOW_LOCAL_CUSTOM_PROVIDER=true."
+                )
         return self
+
+    def allowed_models_for(self, provider: ProviderId) -> frozenset[str]:
+        allowed = set(self.model_allowlist.get(provider.value, []))
+        configured = self.get_provider_model(provider)
+        if configured:
+            allowed.add(configured)
+        endpoint = PROVIDER_ALLOWLIST.get(provider)
+        if endpoint and endpoint.default_model:
+            allowed.add(endpoint.default_model)
+        return frozenset(m for m in allowed if m)
 
     def parsed_api_keys(self) -> list[dict[str, Any]]:
         try:
@@ -257,6 +303,7 @@ class Settings(BaseSettings):
             "embedding_version": self.embedding_version,
             "reranker_enabled": self.reranker_enabled,
             "reranker_model": self.reranker_model if self.reranker_enabled else None,
+            "reranker_candidate_k": self.reranker_candidate_k,
             "chunk_target_tokens": self.chunk_target_tokens,
             "chunk_max_tokens": self.chunk_max_tokens,
             "chunk_overlap_tokens": self.chunk_overlap_tokens,
@@ -265,10 +312,15 @@ class Settings(BaseSettings):
             "max_evidence_chunks": self.max_evidence_chunks,
             "max_chunks_per_source": self.max_chunks_per_source,
             "max_evidence_tokens": self.max_evidence_tokens,
+            "near_dup_jaccard_threshold": self.near_dup_jaccard_threshold,
             "min_rrf_threshold": self.min_rrf_threshold,
             "min_dense_score": self.min_dense_score,
             "min_bm25_score": self.min_bm25_score,
             "prompt_version": self.prompt_version,
+            "verification_mode": self.verification_mode.value,
+            "web_search_enabled": self.web_search_enabled,
+            "web_max_candidates": self.web_max_candidates,
+            "enable_temporal_llm_classifier": self.enable_temporal_llm_classifier,
         }
         encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()[:16]

@@ -63,8 +63,18 @@ class _FixtureHTTPFetcher:
             if page.get("published_at")
             else ""
         )
+        mod_meta = (
+            f'<meta property="article:modified_time" content="{page["modified_at"]}">'
+            if page.get("modified_at")
+            else ""
+        )
+        canon_meta = (
+            f'<link rel="canonical" href="{page["canonical_claim"]}">'
+            if page.get("canonical_claim")
+            else ""
+        )
         html = (
-            f"<html><head><title>{page['title']}</title>{pub_meta}</head>"
+            f"<html><head><title>{page['title']}</title>{pub_meta}{mod_meta}{canon_meta}</head>"
             f"<body><article><p>{page['body']}</p></article></body></html>"
         ).encode()
         return SafeHTTPResponse(

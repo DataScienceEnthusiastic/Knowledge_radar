@@ -1,4 +1,4 @@
-"""FastAPI dependencies for authentication, CSRF checks, and bounded sliding-window rate limiting."""
+"""FastAPI dependencies for auth, local-mode drive-by protection, and bounded rate/quota limits."""
 
 from __future__ import annotations
 
@@ -6,12 +6,17 @@ import hmac
 import threading
 import time
 from collections import OrderedDict, deque
+from urllib.parse import urlparse
 
 from fastapi import Depends, Header, Request
 
 from knowledge_radar.container import AppContainer
+from knowledge_radar.domain.enums import AuthMode
 from knowledge_radar.domain.models import Principal
 from knowledge_radar.errors import AuthorizationError, RateLimitError
+
+LOCAL_MUTATION_HEADER = "x-kr-local-request"
+LOCAL_SECRET_HEADER = "x-kr-local-secret"  # noqa: S105
 
 
 class SlidingWindowRateLimiter:
@@ -44,6 +49,66 @@ class SlidingWindowRateLimiter:
             bucket.append(now)
 
 
+class TenantUsageTracker:
+    """Bounded per-tenant concurrency and rolling-minute token budget tracker."""
+
+    def __init__(
+        self,
+        *,
+        max_concurrent: int = 4,
+        max_tokens_per_minute: int = 120_000,
+        max_tenants: int = 2048,
+    ) -> None:
+        self.max_concurrent = max_concurrent
+        self.max_tokens_per_minute = max_tokens_per_minute
+        self.max_tenants = max_tenants
+        self._inflight: OrderedDict[str, int] = OrderedDict()
+        self._tokens: OrderedDict[str, deque[tuple[float, int]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def acquire_query_slot(self, tenant_id: str) -> None:
+        now = time.monotonic()
+        cutoff = now - 60.0
+        with self._lock:
+            used_tokens = 0
+            tok_bucket = self._tokens.get(tenant_id)
+            if tok_bucket is not None:
+                while tok_bucket and tok_bucket[0][0] <= cutoff:
+                    tok_bucket.popleft()
+                used_tokens = sum(t for _, t in tok_bucket)
+                self._tokens.move_to_end(tenant_id)
+            if used_tokens >= self.max_tokens_per_minute:
+                raise RateLimitError(
+                    f"Tenant token budget exceeded ({self.max_tokens_per_minute} tokens/min)."
+                )
+            current = self._inflight.get(tenant_id, 0)
+            if current >= self.max_concurrent:
+                raise RateLimitError(
+                    f"Tenant concurrency limit exceeded ({self.max_concurrent} active queries)."
+                )
+            if tenant_id not in self._inflight and len(self._inflight) >= self.max_tenants:
+                self._inflight.popitem(last=False)
+            self._inflight[tenant_id] = current + 1
+            self._inflight.move_to_end(tenant_id)
+
+    def release_query_slot(self, tenant_id: str, tokens_used: int | None = None) -> None:
+        now = time.monotonic()
+        with self._lock:
+            current = self._inflight.get(tenant_id, 0)
+            if current <= 1:
+                self._inflight.pop(tenant_id, None)
+            else:
+                self._inflight[tenant_id] = current - 1
+            if tokens_used and tokens_used > 0:
+                bucket = self._tokens.get(tenant_id)
+                if bucket is None:
+                    while len(self._tokens) >= self.max_tenants:
+                        self._tokens.popitem(last=False)
+                    bucket = deque()
+                    self._tokens[tenant_id] = bucket
+                bucket.append((now, int(tokens_used)))
+
+
 def get_container(request: Request) -> AppContainer:
     container: AppContainer = request.app.state.container
     return container
@@ -60,18 +125,55 @@ def _extract_api_key(
     return None
 
 
-def verify_csrf_if_cookie_auth(request: Request, container: AppContainer) -> None:
+def _origin_is_allowed(raw_origin: str, allowed_origins: list[str]) -> bool:
+    parsed = urlparse(raw_origin.strip())
+    if not parsed.scheme or not parsed.netloc:
+        return False
+    normalized = f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+    return any(normalized == allowed.strip().rstrip("/").lower() for allowed in allowed_origins)
+
+
+def verify_local_request_protection(request: Request, container: AppContainer) -> None:
+    """Prevent cross-origin simple-form/drive-by requests against loopback local mode."""
+    if container.settings.auth_mode != AuthMode.LOCAL:
+        return
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
-    if "kr_session" not in request.cookies:
+
+    origin = request.headers.get("origin")
+    if origin is not None and not _origin_is_allowed(origin, container.settings.allowed_origins):
+        raise AuthorizationError(
+            "Cross-origin state-changing request rejected in local mode.",
+            code="origin_rejected",
+        )
+
+    referer = request.headers.get("referer")
+    if (
+        origin is None
+        and referer is not None
+        and not _origin_is_allowed(referer, container.settings.allowed_origins)
+    ):
+        raise AuthorizationError(
+            "Cross-origin referer rejected in local mode.",
+            code="origin_rejected",
+        )
+
+    configured_secret = container.settings.csrf_secret.get_secret_value().strip()
+    if configured_secret:
+        provided = request.headers.get(LOCAL_SECRET_HEADER, "").strip()
+        if not provided or not hmac.compare_digest(provided, configured_secret):
+            raise AuthorizationError(
+                f"Missing or invalid {LOCAL_SECRET_HEADER} header for local mutation.",
+                code="csrf_rejected",
+            )
         return
-    secret = container.settings.csrf_secret.get_secret_value()
-    cookie_token = request.cookies.get("kr_csrf", "")
-    header_token = request.headers.get("x-csrf-token", "")
-    if not secret or not cookie_token or not header_token:
-        raise AuthorizationError("Missing CSRF protection token.", code="csrf_rejected")
-    if not hmac.compare_digest(cookie_token, header_token):
-        raise AuthorizationError("Invalid CSRF token.", code="csrf_rejected")
+
+    # Simple HTML forms and cross-origin multipart posts cannot set custom headers without CORS preflight.
+    if request.headers.get(LOCAL_MUTATION_HEADER, "").strip() != "1":
+        raise AuthorizationError(
+            f"State-changing requests in local mode require '{LOCAL_MUTATION_HEADER}: 1'.",
+            code="csrf_rejected",
+        )
 
 
 def get_principal(
@@ -80,7 +182,7 @@ def get_principal(
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
     container: AppContainer = Depends(get_container),
 ) -> Principal:
-    verify_csrf_if_cookie_auth(request, container)
+    verify_local_request_protection(request, container)
     client_host = request.client.host if request.client else None
     api_key = _extract_api_key(authorization, x_api_key)
     principal = container.authenticator.authenticate(

@@ -232,20 +232,25 @@ class HybridRetriever:
                         f"({self.settings.min_bm25_score:.3f})."
                     ),
                 )
-            if strategy == "hybrid" and (
-                weak_dense and weak_bm25 or top_rrf < self.settings.min_rrf_threshold
-            ):
-                return RetrievalOutput(
-                    evidence=[],
-                    diagnostics=[],
-                    retrieval_latency_ms=retrieval_latency_ms,
-                    rerank_latency_ms=rerank_latency_ms,
-                    insufficient_evidence=True,
-                    abstention_reason=(
-                        f"Retrieved matches are too weak (top_dense={top_dense:.3f}, "
-                        f"top_bm25={top_bm25:.3f}, top_rrf={top_rrf:.4f})."
-                    ),
-                )
+            if strategy == "hybrid":
+                strong_bm25 = top_bm25 >= self.settings.min_bm25_score * 2.0
+                strong_dense = top_dense >= min(0.95, self.settings.min_dense_score + 0.14)
+                if (
+                    top_rrf < self.settings.min_rrf_threshold
+                    or (weak_dense and not strong_bm25)
+                    or (weak_bm25 and not strong_dense)
+                ):
+                    return RetrievalOutput(
+                        evidence=[],
+                        diagnostics=[],
+                        retrieval_latency_ms=retrieval_latency_ms,
+                        rerank_latency_ms=rerank_latency_ms,
+                        insufficient_evidence=True,
+                        abstention_reason=(
+                            f"Retrieved matches are too weak (top_dense={top_dense:.3f}, "
+                            f"top_bm25={top_bm25:.3f}, top_rrf={top_rrf:.4f})."
+                        ),
+                    )
 
         # Deduplicate near-identical chunks and apply per-source diversity caps without forcing weak docs.
         selected_evidence: list[EvidenceItem] = []

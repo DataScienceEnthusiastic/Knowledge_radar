@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,8 +23,11 @@ from evaluation.runners.web_runner import run_web_evaluation  # noqa: E402
 
 from knowledge_radar.config import Settings  # noqa: E402
 from knowledge_radar.domain.enums import ProviderId  # noqa: E402
+from knowledge_radar.domain.models import EvaluationRunRecord  # noqa: E402
 from knowledge_radar.retrieval.embeddings import FastEmbedProvider  # noqa: E402
 from knowledge_radar.retrieval.reranker import FastEmbedCrossEncoderReranker  # noqa: E402
+from knowledge_radar.storage.database import Database  # noqa: E402
+from knowledge_radar.storage.repositories import EvaluationRunRepository  # noqa: E402
 
 
 def main() -> int:
@@ -65,6 +69,11 @@ def main() -> int:
         "--results-dir",
         default="evaluation/results",
         help="Output directory for JSON and Markdown reports.",
+    )
+    parser.add_argument(
+        "--record-db",
+        default=None,
+        help="Optional SQLite DB path to persist EvaluationRunRecord metadata.",
     )
     args = parser.parse_args()
 
@@ -136,6 +145,36 @@ def main() -> int:
     md_text = generate_markdown_report(payload)
     md_path.write_text(md_text, encoding="utf-8")
     latest_md.write_text(md_text, encoding="utf-8")
+
+    if args.record_db:
+        db = Database(args.record_db)
+        try:
+            repo = EvaluationRunRepository(db)
+            hyb_stats = retrieval.get("strategies", {}).get("hybrid", {})
+            repo.save(
+                EvaluationRunRecord(
+                    run_id=f"eval_{uuid.uuid4().hex[:12]}",
+                    git_commit=retrieval.get("git_commit", "unknown"),
+                    dataset_name=dataset_dir.name,
+                    dataset_version=str(validation.get("manifest", {}).get("version", "unknown")),
+                    dataset_hash=retrieval.get("dataset_hash", "unknown"),
+                    split=args.split,
+                    config_hash=retrieval.get("config_hash", "unknown"),
+                    provider=generation.get("provider"),
+                    model=generation.get("model"),
+                    prompt_version=settings.prompt_version,
+                    finished_at=datetime.now(UTC),
+                    result_paths=[str(json_path.relative_to(ROOT)), str(md_path.relative_to(ROOT))],
+                    summary_metrics={
+                        "hybrid_recall_at_5": hyb_stats.get("recall_at_5", {}).get("mean"),
+                        "hybrid_mrr": hyb_stats.get("mrr", {}).get("mean"),
+                        "hybrid_abstention_f1": hyb_stats.get("abstention", {}).get("f1"),
+                        "generation_status": generation.get("status"),
+                    },
+                )
+            )
+        finally:
+            db.close()
 
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")

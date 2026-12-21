@@ -36,10 +36,12 @@ class FastEmbedCrossEncoderReranker:
             try:
                 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-                kwargs = {"model_name": self.model_name}
                 if self.cache_dir:
-                    kwargs["cache_dir"] = self.cache_dir
-                self._model = TextCrossEncoder(**kwargs)
+                    self._model = TextCrossEncoder(
+                        model_name=self.model_name, cache_dir=self.cache_dir
+                    )
+                else:
+                    self._model = TextCrossEncoder(model_name=self.model_name)
             except Exception as exc:
                 raise DependencyUnavailableError(
                     f"Failed to load cross-encoder reranker '{self.model_name}': {exc}"

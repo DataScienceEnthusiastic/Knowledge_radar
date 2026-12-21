@@ -229,3 +229,50 @@ def test_embedding_index_version_mismatch_rejected() -> None:
     svc_a.shutdown()
     svc_b.shutdown()
     db.close()
+
+
+def test_tokenizer_missing_warns_explicitly_and_offset_quality_marked() -> None:
+    from knowledge_radar.errors import DependencyUnavailableError
+    from knowledge_radar.ingestion.chunking import resolve_token_counter
+
+    counter, warn = resolve_token_counter(
+        model_name="nonexistent/org-model-xyz",
+        cache_dir="/nonexistent/cache",
+        allow_approximate=True,
+    )
+    assert counter.is_approximate is True
+    assert warn is not None and warn.code == "APPROXIMATE_TOKENIZER"
+
+    with pytest.raises(DependencyUnavailableError):
+        resolve_token_counter(
+            model_name="nonexistent/org-model-xyz",
+            cache_dir="/nonexistent/cache",
+            allow_approximate=False,
+        )
+
+    long_text = " ".join(f"word{i}" for i in range(250))
+    doc = ExtractedDocument(
+        source_type=SourceType.TEXT,
+        logical_source_key="text:off",
+        title="Offsets",
+        content_hash="h",
+        raw_char_count=len(long_text),
+        parser_name="test",
+        parser_version="1",
+        blocks=[
+            ExtractedBlock(
+                element_type="paragraph", text=long_text, char_start=0, char_end=len(long_text)
+            )
+        ],
+    )
+    chunks = chunk_document(
+        doc,
+        document_id="d",
+        document_version_id="v",
+        target_tokens=60,
+        max_tokens=80,
+        overlap_tokens=10,
+        token_counter=counter,
+    )
+    assert len(chunks) >= 3
+    assert any(c.provenance.offset_quality == "approximate" for c in chunks)

@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
-from knowledge_radar.api.dependencies import SlidingWindowRateLimiter
+from knowledge_radar.api.dependencies import SlidingWindowRateLimiter, TenantUsageTracker
 from knowledge_radar.api.routes import router
 from knowledge_radar.config import Settings, get_settings
 from knowledge_radar.container import AppContainer, build_container
@@ -50,12 +50,16 @@ def create_app(
 
     app = FastAPI(
         title="Knowledge Radar API",
-        version="2.0.0",
+        version="2.0.0-rc1",
         lifespan=lifespan,
     )
     app.state.container = app_container
     app.state.rate_limiter = SlidingWindowRateLimiter(
         requests_per_minute=cfg.rate_limit_requests_per_minute
+    )
+    app.state.usage_tracker = TenantUsageTracker(
+        max_concurrent=cfg.max_concurrent_queries_per_tenant,
+        max_tokens_per_minute=cfg.max_tokens_per_minute_per_tenant,
     )
 
     app.add_middleware(
@@ -72,7 +76,8 @@ def create_app(
             "Content-Type",
             "X-API-Key",
             "Idempotency-Key",
-            "X-CSRF-Token",
+            "X-KR-Local-Request",
+            "X-KR-Local-Secret",
         ],
     )
 

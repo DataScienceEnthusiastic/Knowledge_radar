@@ -23,7 +23,9 @@ def l2_normalize(matrix: np.ndarray) -> np.ndarray:
 class EmbeddingProvider(Protocol):
     model_name: str
     model_version: str
-    dimension: int
+
+    @property
+    def dimension(self) -> int: ...
 
     def embed_passages(self, texts: list[str]) -> np.ndarray: ...
 
@@ -62,10 +64,12 @@ class FastEmbedProvider:
             try:
                 from fastembed import TextEmbedding
 
-                kwargs = {"model_name": self.model_name}
                 if self.cache_dir:
-                    kwargs["cache_dir"] = self.cache_dir
-                self._model = TextEmbedding(**kwargs)
+                    self._model = TextEmbedding(
+                        model_name=self.model_name, cache_dir=self.cache_dir
+                    )
+                else:
+                    self._model = TextEmbedding(model_name=self.model_name)
             except Exception as exc:
                 raise DependencyUnavailableError(
                     f"Failed to load FastEmbed model '{self.model_name}': {exc}"

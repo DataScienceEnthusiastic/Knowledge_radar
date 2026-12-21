@@ -146,18 +146,22 @@ def citation_metrics(
     cited_valid_doc_keys: list[str],
     cited_invalid_count: int,
     expected_doc_keys: list[str],
-) -> dict[str, float]:
+) -> dict[str, float | int]:
+    """Evaluate source-level citation precision/recall with duplicate and invalid tracking."""
     total_cited = len(cited_valid_doc_keys) + cited_invalid_count
     relevant_set = set(expected_doc_keys)
     valid_unique = set(cited_valid_doc_keys)
-    tp = len(valid_unique & relevant_set)
-    precision = (tp / total_cited) if total_cited > 0 else (1.0 if not relevant_set else 0.0)
-    recall = (tp / len(relevant_set)) if relevant_set else 1.0
+    duplicate_count = len(cited_valid_doc_keys) - len(valid_unique)
+    tp_unique = len(valid_unique & relevant_set)
+    # Precision penalizes invalid, irrelevant, and duplicate citations honestly.
+    precision = (tp_unique / total_cited) if total_cited > 0 else (1.0 if not relevant_set else 0.0)
+    recall = (tp_unique / len(relevant_set)) if relevant_set else 1.0
     invalid_rate = (cited_invalid_count / total_cited) if total_cited > 0 else 0.0
     return {
         "citation_precision": round(precision, 4),
         "citation_recall": round(recall, 4),
         "invalid_citation_rate": round(invalid_rate, 4),
+        "duplicate_citation_count": duplicate_count,
     }
 
 

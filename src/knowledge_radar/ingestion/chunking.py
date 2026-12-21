@@ -5,12 +5,19 @@ from __future__ import annotations
 import re
 import tempfile
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
 from tokenizers import Tokenizer
 
-from knowledge_radar.domain.models import ExtractedBlock, ExtractedDocument, Provenance
+from knowledge_radar.domain.models import (
+    ExtractedBlock,
+    ExtractedDocument,
+    ExtractionWarning,
+    Provenance,
+)
+from knowledge_radar.errors import DependencyUnavailableError
 from knowledge_radar.ingestion.utils import sha256_text
 
 _ABBREVIATIONS = (
@@ -53,6 +60,7 @@ _TOKEN_WORD_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 
 class TokenCounter(Protocol):
     name: str
+    is_approximate: bool
 
     def count(self, text: str) -> int: ...
 
@@ -62,9 +70,10 @@ class TokenCounter(Protocol):
 
 
 class RegexTokenCounter:
-    """Deterministic word/punctuation token counter used only when explicitly requested."""
+    """Approximate word/punctuation counter; never claimed as exact model tokenization."""
 
-    name = "regex_word_punct"
+    name = "regex_word_punct_approx"
+    is_approximate = True
 
     def count(self, text: str) -> int:
         return len(_TOKEN_WORD_RE.findall(text))
@@ -78,6 +87,8 @@ class RegexTokenCounter:
 
 class HFTokenizerCounter:
     """Exact token counter backed by a HuggingFace tokenizers.json file."""
+
+    is_approximate = False
 
     def __init__(self, tokenizer: Tokenizer, name: str) -> None:
         self._tokenizer = tokenizer
@@ -95,12 +106,9 @@ class HFTokenizerCounter:
         return str(self._tokenizer.decode(token_ids, skip_special_tokens=True))
 
 
-def load_fastembed_tokenizer(
-    model_name: str = "BAAI/bge-small-en-v1.5",
-    cache_dir: str | None = None,
-) -> TokenCounter:
-    """Load the cached tokenizer.json corresponding to the FastEmbed model."""
-    search_roots = []
+@lru_cache(maxsize=8)
+def _load_tokenizer_cached(model_name: str, cache_dir: str | None) -> HFTokenizerCounter | None:
+    search_roots: list[Path] = []
     if cache_dir:
         search_roots.append(Path(cache_dir))
     search_roots.append(Path(tempfile.gettempdir()) / "fastembed_cache")
@@ -113,9 +121,40 @@ def load_fastembed_tokenizer(
             if model_slug in str(tok_path).lower():
                 tokenizer = Tokenizer.from_file(str(tok_path))
                 return HFTokenizerCounter(tokenizer, name=f"hf:{model_name}")
+    return None
 
-    # Fallback only if explicitly loading an unknown model: use deterministic word counter.
-    return RegexTokenCounter()
+
+def resolve_token_counter(
+    model_name: str = "BAAI/bge-small-en-v1.5",
+    cache_dir: str | None = None,
+    *,
+    allow_approximate: bool = True,
+) -> tuple[TokenCounter, ExtractionWarning | None]:
+    """Load the embedding model's exact tokenizer or explicitly warn/fail if missing."""
+    loaded = _load_tokenizer_cached(model_name, cache_dir)
+    if loaded is not None:
+        return loaded, None
+    if not allow_approximate:
+        raise DependencyUnavailableError(
+            f"Tokenizer for embedding model '{model_name}' not found in cache '{cache_dir or 'default'}'."
+        )
+    warning = ExtractionWarning(
+        code="APPROXIMATE_TOKENIZER",
+        message=(
+            f"Exact tokenizer for '{model_name}' was not found in cache "
+            f"'{cache_dir or 'default'}'; chunk token counts are approximate."
+        ),
+    )
+    return RegexTokenCounter(), warning
+
+
+def load_fastembed_tokenizer(
+    model_name: str = "BAAI/bge-small-en-v1.5",
+    cache_dir: str | None = None,
+) -> TokenCounter:
+    """Return the cached HF tokenizer when present, otherwise approximate regex counter."""
+    counter, _warning = resolve_token_counter(model_name, cache_dir, allow_approximate=True)
+    return counter
 
 
 @dataclass(frozen=True)
@@ -273,6 +312,19 @@ def _build_source_label(doc: ExtractedDocument) -> str:
     return doc.logical_source_key
 
 
+def _union_bbox(
+    boxes: list[tuple[float, float, float, float]],
+) -> tuple[float, float, float, float] | None:
+    if not boxes:
+        return None
+    return (
+        round(min(b[0] for b in boxes), 2),
+        round(min(b[1] for b in boxes), 2),
+        round(max(b[2] for b in boxes), 2),
+        round(max(b[3] for b in boxes), 2),
+    )
+
+
 def chunk_document(
     extracted: ExtractedDocument,
     *,
@@ -283,13 +335,26 @@ def chunk_document(
     overlap_tokens: int = 80,
     max_chunks: int = 2000,
     token_counter: TokenCounter | None = None,
+    embedding_model: str = "BAAI/bge-small-en-v1.5",
+    cache_dir: str | None = None,
 ) -> list[DraftChunk]:
-    """Chunk an ExtractedDocument into strictly token-bounded chunks preserving full provenance."""
-    counter = token_counter or load_fastembed_tokenizer()
+    """Chunk an ExtractedDocument into token-bounded chunks preserving bbox, links, and offset quality."""
+    counter = token_counter or load_fastembed_tokenizer(
+        model_name=embedding_model, cache_dir=cache_dir
+    )
     source_label = _build_source_label(extracted)
     drafts: list[DraftChunk] = []
 
-    def emit(text: str, block: ExtractedBlock, char_start: int, char_end: int) -> None:
+    def emit(
+        text: str,
+        block: ExtractedBlock,
+        char_start: int,
+        char_end: int,
+        *,
+        offset_quality: str = "exact",
+        bbox: tuple[float, float, float, float] | None = None,
+        link_targets: list[str] | None = None,
+    ) -> None:
         cleaned = text.strip()
         if not cleaned or len(drafts) >= max_chunks:
             return
@@ -298,8 +363,22 @@ def chunk_document(
             return
         if tok_count > max_tokens:
             for part in _hard_split_text(cleaned, max_tokens, counter):
-                emit(part, block, char_start, char_end)
+                emit(
+                    part,
+                    block,
+                    char_start,
+                    char_end,
+                    offset_quality="approximate",
+                    bbox=bbox or block.bbox,
+                    link_targets=link_targets,
+                )
             return
+        dedup_links: list[str] = []
+        seen_links: set[str] = set()
+        for url in link_targets if link_targets is not None else block.link_targets:
+            if url not in seen_links:
+                seen_links.add(url)
+                dedup_links.append(url)
         provenance = Provenance(
             document_id=document_id,
             document_version_id=document_version_id,
@@ -320,7 +399,11 @@ def chunk_document(
             extraction_method=block.extraction_method,
             ocr_confidence=block.ocr_confidence,
             published_at=extracted.published_at,
+            modified_at=extracted.modified_at,
             fetched_at=extracted.fetched_at,
+            bbox=bbox if bbox is not None else block.bbox,
+            link_targets=dedup_links[:20],
+            offset_quality=offset_quality,
         )
         drafts.append(
             DraftChunk(
@@ -332,24 +415,35 @@ def chunk_document(
             )
         )
 
-    # Accumulate adjacent prose blocks belonging to the same page and section path.
     pending_segments: list[tuple[str, ExtractedBlock, int, int]] = []
     pending_tokens = 0
+    pending_has_overlap = False
     current_group_key: tuple[int | None, tuple[str, ...]] | None = None
 
     def flush_pending(*, keep_overlap: bool) -> None:
-        nonlocal pending_segments, pending_tokens
+        nonlocal pending_segments, pending_tokens, pending_has_overlap
         if not pending_segments:
             return
         combined_text = "\n".join(seg[0] for seg in pending_segments).strip()
         first_block = pending_segments[0][1]
         char_start = pending_segments[0][2]
         char_end = pending_segments[-1][3]
-        emit(combined_text, first_block, char_start, char_end)
+        boxes = [seg[1].bbox for seg in pending_segments if seg[1].bbox is not None]
+        links = [u for seg in pending_segments for u in seg[1].link_targets]
+        emit(
+            combined_text,
+            first_block,
+            char_start,
+            char_end,
+            offset_quality="approximate" if pending_has_overlap else "exact",
+            bbox=_union_bbox(boxes),
+            link_targets=links,
+        )
 
         if not keep_overlap or overlap_tokens <= 0:
             pending_segments = []
             pending_tokens = 0
+            pending_has_overlap = False
             return
 
         overlap_list: list[tuple[str, ExtractedBlock, int, int]] = []
@@ -359,7 +453,6 @@ def chunk_document(
             if overlap_list and overlap_count + seg_tokens > overlap_tokens:
                 break
             if seg_tokens > overlap_tokens and not overlap_list:
-                # Truncate last oversized segment softly by keeping its tail words.
                 words = seg[0].split()
                 tail_words: list[str] = []
                 tail_count = 0
@@ -381,6 +474,7 @@ def chunk_document(
         overlap_list.reverse()
         pending_segments = overlap_list
         pending_tokens = overlap_count
+        pending_has_overlap = bool(overlap_list)
 
     def flush_transcript() -> None:
         first_block = pending_segments[0][1]
@@ -389,7 +483,13 @@ def chunk_document(
             update={"end_time_seconds": last_block.end_time_seconds}
         )
         combined_text = " ".join(seg[0] for seg in pending_segments).strip()
-        emit(combined_text, merged_block, pending_segments[0][2], pending_segments[-1][3])
+        emit(
+            combined_text,
+            merged_block,
+            pending_segments[0][2],
+            pending_segments[-1][3],
+            offset_quality="approximate" if pending_has_overlap else "exact",
+        )
 
     for block in extracted.blocks:
         if len(drafts) >= max_chunks:
@@ -407,12 +507,20 @@ def chunk_document(
                 max_tokens=max_tokens,
                 counter=counter,
             )
+            table_offset_quality = "approximate" if len(table_chunks) > 1 else "exact"
             for table_chunk in table_chunks:
-                emit(table_chunk, block, block.char_start, block.char_end)
+                emit(
+                    table_chunk,
+                    block,
+                    block.char_start,
+                    block.char_end,
+                    offset_quality=table_offset_quality,
+                    bbox=block.bbox,
+                    link_targets=block.link_targets,
+                )
             continue
 
         if block.element_type == "transcript":
-            # Keep transcript windows grouped so start/end timestamps cover the full chunk.
             group_key = (block.page_number, tuple(block.section_path))
             if current_group_key != group_key and pending_segments:
                 flush_pending(keep_overlap=False)
@@ -431,6 +539,7 @@ def chunk_document(
                 tail.reverse()
                 pending_segments = tail
                 pending_tokens = tail_tokens
+                pending_has_overlap = bool(tail)
             pending_segments.append((text, block, block.char_start, block.char_end))
             pending_tokens += seg_tokens
             continue
@@ -455,7 +564,15 @@ def chunk_document(
             if unit_tokens > max_tokens:
                 flush_pending(keep_overlap=False)
                 for piece in _hard_split_text(unit, max_tokens, counter):
-                    emit(piece, block, unit_start, unit_end)
+                    emit(
+                        piece,
+                        block,
+                        unit_start,
+                        unit_end,
+                        offset_quality="approximate",
+                        bbox=block.bbox,
+                        link_targets=block.link_targets,
+                    )
                 continue
 
             if pending_segments and pending_tokens + unit_tokens > target_tokens:
