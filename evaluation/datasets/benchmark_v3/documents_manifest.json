@@ -67,6 +67,10 @@
     "split": "test",
     "modality": "markdown"
   },
+  "test_ocr_low_contrast.png": {
+    "split": "test",
+    "modality": "png_ocr"
+  },
   "test_ocr_memo_01.md": {
     "split": "test",
     "modality": "ocr_memo"
@@ -83,6 +87,10 @@
     "split": "test",
     "modality": "ocr_memo"
   },
+  "test_ocr_rotated_plate.png": {
+    "split": "test",
+    "modality": "png_ocr"
+  },
   "test_ocr_serial_plate.png": {
     "split": "test",
     "modality": "png_ocr"
@@ -96,6 +104,10 @@
     "modality": "pdf_text"
   },
   "test_scanned_manifest.pdf": {
+    "split": "test",
+    "modality": "pdf_scanned"
+  },
+  "test_scanned_schedule_table.pdf": {
     "split": "test",
     "modality": "pdf_scanned"
   },
@@ -167,6 +179,10 @@
     "split": "validation",
     "modality": "png_ocr"
   },
+  "val_ocr_low_contrast.png": {
+    "split": "validation",
+    "modality": "png_ocr"
+  },
   "val_ocr_memo_01.md": {
     "split": "validation",
     "modality": "ocr_memo"
@@ -183,6 +199,10 @@
     "split": "validation",
     "modality": "ocr_memo"
   },
+  "val_ocr_rotated_tag.png": {
+    "split": "validation",
+    "modality": "png_ocr"
+  },
   "val_redpine_changelog.md": {
     "split": "validation",
     "modality": "markdown"
@@ -192,6 +212,10 @@
     "modality": "pdf_text"
   },
   "val_scanned_packing_slip.pdf": {
+    "split": "validation",
+    "modality": "pdf_scanned"
+  },
+  "val_scanned_table_sheet.pdf": {
     "split": "validation",
     "modality": "pdf_scanned"
   },

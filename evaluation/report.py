@@ -96,8 +96,11 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
                     f"- Binary OCR docs extracted: `{ocr_bin.get('binary_docs_extracted')}/{ocr_bin.get('binary_docs_total')}` (pending: `{ocr_bin.get('empty_or_ocr_pending')}`)",
                     f"- Binary OCR Recall@5: {_fmt_ci(ocr_bin.get('recall_at_5'))}",
                     f"- Binary OCR extracted-text evidence hit@5: {_fmt_ci(ocr_bin.get('extracted_text_evidence_hit_at_5'))}",
+                    f"- Binary OCR failure count: `{len(ocr_bin.get('failure_examples', []))}`",
                 ]
             )
+            for fail in ocr_bin.get("failure_examples", [])[:10]:
+                lines.append(f"  - OCR failure `{fail.get('id')}`: `{json.dumps(fail)}`")
         else:
             lines.append(
                 f"- OCR status: `{ocr_bin.get('status', 'ocr_not_run')}` — {ocr_bin.get('reason', 'not executed')} (pending binary docs: `{ocr_bin.get('empty_or_ocr_pending', 0)}`)"
@@ -110,14 +113,16 @@ def generate_markdown_report(result_payload: dict[str, Any]) -> str:
 
     tr = retrieval.get("temporal_routing")
     if tr:
-        lines.extend(
-            [
-                "## Temporal Routing (Separated from Local Retrieval)",
-                "",
-                f"- Temporal routing accuracy: `{tr.get('accuracy', 0.0):.4f}` (precision `{tr.get('precision', 0.0):.4f}`, recall `{tr.get('recall', 0.0):.4f}`, F1 `{tr.get('f1', 0.0):.4f}`)",
-                "",
-            ]
-        )
+        lines.extend(["## Temporal Routing (Separated from Local Retrieval)", ""])
+        if tr.get("status") == "completed" or ("tp" in tr and tr.get("status") != "not_applicable"):
+            lines.append(
+                f"- Accuracy: `{tr.get('accuracy', 0.0):.4f}` (precision `{tr.get('precision', 0.0):.4f}`, recall `{tr.get('recall', 0.0):.4f}`, F1 `{tr.get('f1', 0.0):.4f}`; TP=`{tr.get('tp', 0)}`, FP=`{tr.get('fp', 0)}`, FN=`{tr.get('fn', 0)}`, TN=`{tr.get('tn', 0)}`, n=`{tr.get('cases_total', tr.get('tp', 0) + tr.get('fp', 0) + tr.get('fn', 0) + tr.get('tn', 0))}`)"
+            )
+        else:
+            lines.append(
+                f"- Status: `not_applicable` — {tr.get('reason', 'dataset lacks explicit temporal schema')}"
+            )
+        lines.append("")
 
     lines.extend(
         [

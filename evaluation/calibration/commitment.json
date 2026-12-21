@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "label_lock_status": "unlocked_unlabelled",
+  "rows_total": 105,
+  "private_generator_manifest_sha256_lf": "c7ce5458da4b672eb508ff6522e2fa8585cfff315479d8da36aaf60bbc37c9be",
+  "private_generator_manifest_location": "escrowed_outside_repository_until_labels_locked",
+  "annotator_a_blind_sha256_lf": "5477ab82b878466fbb8807606637d8f008d06391ef3c9e67034bb62c1404ecd1",
+  "annotator_b_blind_sha256_lf": "a8c7840b3230222ef76ce73059b83935eab7a3003265cf91cc6ca4840e719aed",
+  "unlabelled_candidates_sha256_lf": "5477ab82b878466fbb8807606637d8f008d06391ef3c9e67034bb62c1404ecd1",
+  "blindness_policy": "Annotators must not access generator intent, each other labels, or verifier outputs prior to locking SHA-256 hashes of annotated files."
+}

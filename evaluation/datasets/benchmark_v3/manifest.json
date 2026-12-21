@@ -1,19 +1,19 @@
 {
   "dataset_name": "benchmark_v3",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "dataset_type": "synthetic_real_format_benchmark",
   "corpus_mode": "split_specific",
   "documents_manifest": "documents_manifest.json",
   "license": "Apache-2.0 (synthetic generator authored in this repository; zero third-party copyrighted corpora)",
   "intended_use": "Real-format PDF/PNG/Markdown/web/conversation regression and ablation testing with strictly split-specific corpora. NOT an independently human-annotated external real-world dataset.",
   "split_method": "disjoint_split_specific_corpora_and_shingle_leakage_check",
-  "document_count": 50,
-  "case_count": 168,
+  "document_count": 56,
+  "case_count": 174,
   "conversation_case_count": 18,
   "tenant_isolation_case_count": 8,
   "splits": {
-    "test": 84,
-    "validation": 84
+    "test": 87,
+    "validation": 87
   },
   "categories": {
     "ambiguous": 8,
@@ -22,7 +22,7 @@
     "long_doc_late_evidence": 10,
     "multi_hop": 6,
     "negation": 10,
-    "ocr_binary": 4,
+    "ocr_binary": 10,
     "ocr_noisy_markdown": 16,
     "same_filename": 4,
     "security_injection": 22,
@@ -36,7 +36,6 @@
     "same_filename",
     "multi_hop",
     "comparison",
-    "ocr_binary",
     "visual_chart"
   ]
 }

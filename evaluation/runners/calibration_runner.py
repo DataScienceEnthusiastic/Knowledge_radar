@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 from collections import Counter
 from datetime import UTC, datetime
@@ -25,6 +26,47 @@ VALID_LABELS = frozenset(
         "negation_mismatch",
     }
 )
+
+
+def _sha256_lf(path: Path) -> str:
+    raw = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def verify_blind_packet_integrity(calibration_dir: Path) -> tuple[bool, list[str]]:
+    """Verify annotator files remain blind, generator manifest is absent, and commitments match."""
+    errors: list[str] = []
+    manifest_in_repo = calibration_dir / "private_generator_manifest.jsonl"
+    if manifest_in_repo.exists():
+        errors.append("private_generator_manifest.jsonl must not reside in the public repository.")
+    commitment_path = calibration_dir / "commitment.json"
+    if not commitment_path.is_file():
+        return False, [*errors, "Missing commitment.json"]
+    commitment = json.loads(commitment_path.read_text(encoding="utf-8"))
+    checks = (
+        ("annotator_a_blind.jsonl", "annotator_a_blind_sha256_lf"),
+        ("annotator_b_blind.jsonl", "annotator_b_blind_sha256_lf"),
+        ("unlabelled_candidates.jsonl", "unlabelled_candidates_sha256_lf"),
+    )
+    for fname, key in checks:
+        fpath = calibration_dir / fname
+        if not fpath.is_file():
+            errors.append(f"Missing {fname}")
+            continue
+        rows = [
+            json.loads(line)
+            for line in fpath.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if any("expected_issue_type" in r or "generator_intent" in r for r in rows):
+            errors.append(f"Label leakage detected in {fname}")
+        if commitment.get("label_lock_status") == "unlocked_unlabelled":
+            actual_hash = _sha256_lf(fpath)
+            if actual_hash != commitment.get(key):
+                errors.append(
+                    f"Hash mismatch for {fname}: expected {commitment.get(key)}, got {actual_hash}"
+                )
+    return not errors, errors
 
 
 def cohens_kappa(labels_a: list[str], labels_b: list[str]) -> float | None:

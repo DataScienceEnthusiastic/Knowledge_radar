@@ -724,3 +724,198 @@ def test_provider_errors_streamlit_upload_youtube_and_search_sanitizer() -> None
     assert "doc_abc12345" not in sanitized
     assert "sk-abcdef" not in sanitized
     assert "Raft" in sanitized
+
+
+def test_blind_calibration_commitment_and_no_repo_manifest() -> None:
+    from evaluation.runners.calibration_runner import verify_blind_packet_integrity
+
+    cal_dir = ROOT / "evaluation" / "calibration"
+    assert not (cal_dir / "private_generator_manifest.jsonl").exists()
+    ok, errs = verify_blind_packet_integrity(cal_dir)
+    assert ok, f"Blind calibration integrity failed: {errs}"
+
+
+def test_temporal_routing_schema_gating_v2_vs_v3() -> None:
+    from evaluation.runners.retrieval_runner import run_retrieval_evaluation
+
+    cfg = Settings(min_dense_score=0.1, min_bm25_score=0.5)
+    emb = DeterministicTestEmbedder(dimension=64)
+    tc = make_regex_token_counter()
+
+    v2 = run_retrieval_evaluation(
+        dataset_dir=ROOT / "evaluation" / "datasets" / "benchmark_v2",
+        split="validation",
+        settings=cfg,
+        embedding_provider=emb,
+        strategies=["hybrid"],
+        token_counter=tc,
+        latency_trials=1,
+    )
+    assert v2["temporal_routing"]["status"] == "not_applicable"
+
+    v3 = run_retrieval_evaluation(
+        dataset_dir=ROOT / "evaluation" / "datasets" / "benchmark_v3",
+        split="validation",
+        settings=cfg,
+        embedding_provider=emb,
+        strategies=["hybrid"],
+        token_counter=tc,
+        latency_trials=1,
+    )
+    tr = v3["temporal_routing"]
+    assert tr["status"] == "completed"
+    assert tr["tp"] > 0 and tr["tn"] > 0
+    assert tr["cases_total"] == tr["tp"] + tr["fp"] + tr["fn"] + tr["tn"]
+
+
+def test_youtube_search_image_query_and_streamlit_failure_paths(tmp_path: Path) -> None:
+    from knowledge_radar.errors import AuthorizationError, ValidationError
+    from knowledge_radar.ingestion.youtube import extract_youtube
+    from knowledge_radar.ui.streamlit_app import _resolve_ui_principal
+    from knowledge_radar.web.search import DuckDuckGoSearchProvider
+
+    def _fake_fetcher(
+        _video_id: str, _langs: list[str]
+    ) -> tuple[list[dict[str, object]], str, bool]:
+        return (
+            [{"text": f"seg {i}", "start": float(i), "duration": 1.0} for i in range(5)],
+            "en",
+            True,
+        )
+
+    def _failing_fetcher(
+        _video_id: str, _langs: list[str]
+    ) -> tuple[list[dict[str, object]], str, bool]:
+        raise RuntimeError("TranscriptsDisabled")
+
+    doc = extract_youtube(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        transcript_fetcher=_fake_fetcher,
+        max_segments=3,
+    )
+    warn_codes = {w.code for w in doc.warnings}
+    assert "AUTO_GENERATED_CAPTIONS" in warn_codes
+    assert "TRANSCRIPT_TRUNCATED" in warn_codes
+    assert len(doc.blocks) == 3
+
+    with pytest.raises(ExtractionFailureError, match="No captions or transcript"):
+        extract_youtube(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            transcript_fetcher=_failing_fetcher,
+        )
+
+    # Search provider: handles SDK exception cleanly without crashing.
+    ddg = DuckDuckGoSearchProvider()
+    with patch("knowledge_radar.web.search.DDGS", side_effect=RuntimeError("network down")):
+        assert ddg.search("raft", max_results=3) == []
+
+    # Image: multi-frame animated GIF emits MULTI_FRAME_IMAGE warning.
+    gif_buf = io.BytesIO()
+    f1 = Image.new("RGB", (40, 40), "white")
+    f2 = Image.new("RGB", (40, 40), "black")
+    f1.save(gif_buf, format="GIF", save_all=True, append_images=[f2], duration=100, loop=0)
+    with patch("knowledge_radar.ingestion.image.HAS_PYTESSERACT", False):
+        gif_doc = extract_image(gif_buf.getvalue(), filename="anim.gif")
+    assert "MULTI_FRAME_IMAGE" in {w.code for w in gif_doc.warnings}
+
+    # QueryService: empty/oversized query, BYOK/model policy, truncated output, provider unavailable.
+    s = Settings(
+        auth_mode=AuthMode.LOCAL,
+        database_path=tmp_path / "q.db",
+        min_dense_score=0.1,
+        min_bm25_score=0.5,
+    )
+    c = build_container(
+        s,
+        db_path=str(tmp_path / "q.db"),
+        embedding_provider=DeterministicTestEmbedder(dimension=64),
+        token_counter=make_regex_token_counter(),
+    )
+    try:
+        p = c.authenticator.local_principal()
+        with pytest.raises(ValidationError):
+            asyncio.run(c.query_service.answer(p, "   "))
+        with pytest.raises(ValidationError):
+            asyncio.run(c.query_service.answer(p, "x" * (s.max_query_chars + 1)))
+        with pytest.raises(AuthorizationError):
+            asyncio.run(c.query_service.answer(p, "hello", api_key_override="sk-unauthorized-key"))
+        with pytest.raises(AuthorizationError):
+            asyncio.run(c.query_service.answer(p, "hello", model_override="unapproved-model"))
+
+        c.indexing_service.ingest_sync(
+            p,
+            IngestionRequest(
+                filename="notes.md", file_bytes=b"# Notes\n\nAlpha latency is 12ms.\n"
+            ),
+        )
+        trunc = asyncio.run(
+            c.query_service.answer(
+                p,
+                "alpha latency",
+                allow_web_search=False,
+                llm_client_override=FakeLLMClient(
+                    reply="Alpha latency is 12ms [E1] and",
+                    finish_reason="length",
+                ),
+            )
+        )
+        assert trunc.status == QueryStatus.PARTIAL_TRUNCATED
+
+        unreachable = ProviderUnavailableError("down", code="provider_unreachable")
+        unavail = asyncio.run(
+            c.query_service.answer(
+                p,
+                "alpha latency",
+                allow_web_search=False,
+                llm_client_override=FakeLLMClient(
+                    fail_with=[unreachable, unreachable, unreachable]
+                ),
+            )
+        )
+        assert unavail.status == QueryStatus.PROVIDER_UNAVAILABLE
+
+        # Streamlit _resolve_ui_principal in local mode returns local principal with warning.
+        with patch("knowledge_radar.ui.streamlit_app.st.sidebar.warning") as mock_warn:
+            ui_p = _resolve_ui_principal(c)
+            assert ui_p is not None and ui_p.tenant_id == p.tenant_id
+            mock_warn.assert_called_once()
+    finally:
+        c.close()
+
+    # Streamlit _resolve_ui_principal in API-key mode rejects empty/invalid keys.
+    s_api = Settings(
+        env="local",
+        auth_mode=AuthMode.API_KEY,
+        api_keys_json=json.dumps(
+            [
+                {
+                    "key": "valid-key-0123456789abcdef",
+                    "principal_id": "a",
+                    "tenant_id": "ta",
+                    "display_name": "A",
+                }
+            ]
+        ),
+        database_path=tmp_path / "q_api.db",
+    )
+    c_api = build_container(
+        s_api,
+        db_path=str(tmp_path / "q_api.db"),
+        embedding_provider=DeterministicTestEmbedder(dimension=64),
+    )
+    try:
+        with (
+            patch("knowledge_radar.ui.streamlit_app.st.sidebar.text_input", return_value=""),
+            patch("knowledge_radar.ui.streamlit_app.st.warning"),
+        ):
+            assert _resolve_ui_principal(c_api) is None
+        with (
+            patch(
+                "knowledge_radar.ui.streamlit_app.st.sidebar.text_input", return_value="wrong-key"
+            ),
+            patch("knowledge_radar.ui.streamlit_app.st.error") as mock_err,
+        ):
+            assert _resolve_ui_principal(c_api) is None
+            mock_err.assert_called_once()
+    finally:
+        c_api.close()

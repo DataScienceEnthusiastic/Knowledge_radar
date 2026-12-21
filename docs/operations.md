@@ -42,12 +42,13 @@ To restore into a fresh container or data directory:
 ## Supply Chain & Reproducibility
 
 - **Python dependencies:** Locked in `uv.lock` and installed with `uv sync --frozen --no-dev --extra ui` inside `Dockerfile`.
-- **SBOM / dependency inventory:** Generate an exact release inventory with:
+- **SBOM / dependency inventory:** Committed durably at [`docs/release-sbom-requirements.txt`](release-sbom-requirements.txt) and regenerated in CI with:
   ```bash
-  uv export --frozen --no-dev --extra ui --format requirements-txt > release-requirements.txt
+  uv export --frozen --no-dev --extra ui --format requirements-txt -o release-requirements.txt
   ```
-- **Model checksum verification:** FastEmbed downloads are cached at `KR_EMBEDDING_CACHE_DIR`. Operators can pin expected SHA-256 digests via `KR_EMBEDDING_CHECKSUMS_JSON` (e.g., `'{"model.onnx":"<64-hex-sha256>"}'`). Loading fails closed with `DependencyUnavailableError` and does not cache the model object if verification fails. By default, checksums are optional so fresh local clones can download the upstream model once; production deployments requiring strict supply-chain pinning must populate `KR_EMBEDDING_CHECKSUMS_JSON`.
-- **Docker base images:** `Dockerfile` pins `python:3.11-slim` and `ghcr.io/astral-sh/uv:0.12.13` by tag rather than registry digest. Accepted risk owner: repository maintainers; rationale: digest pinning without automated Dependabot/Renovate refresh causes stale unpatched OS base layers. CI rebuilds and smoke-tests the container on every push and exports `release-requirements.txt` as a build artifact.
+- **Model checksum verification:** FastEmbed downloads are cached at `KR_EMBEDDING_CACHE_DIR`. Operators can pin expected SHA-256 digests via `KR_EMBEDDING_CHECKSUMS_JSON` (e.g., `'{"model.onnx":"<64-hex-sha256>"}'`). Loading fails closed with `DependencyUnavailableError` and does not cache the model object if verification fails. Default posture keeps checksums optional for fresh local clones; production deployments requiring strict supply-chain pinning must populate `KR_EMBEDDING_CHECKSUMS_JSON`.
+- **Docker base images:** `Dockerfile` pins `python:3.11-slim` and `ghcr.io/astral-sh/uv:0.12.13` by tag rather than registry digest. Accepted risk owner: repository maintainers (next review date: `2027-03-31`); rationale: digest pinning without automated Dependabot/Renovate refresh causes stale unpatched OS base layers. CI rebuilds and smoke-tests the container on every push and exports `release-requirements.txt` as a build artifact.
+- **Production verification defaults:** `KR_VERIFICATION_MODE` defaults to `none` (honestly emitting `not_verified` rather than synthetic groundedness) and `KR_VERIFICATION_POLICY` defaults to `warn` because live LLM generation evaluation and blind human claim-entailment calibration have not yet run (`2.0.0-rc1`). Operators requiring stricter behavior can opt into `KR_VERIFICATION_MODE=llm` and `KR_VERIFICATION_POLICY=revise` or `abstain`.
 
 ## Structured Observability
 

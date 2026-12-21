@@ -51,10 +51,32 @@ jobs:
       - name: Dependency audit
         run: uv run pip-audit
 
-      - name: Run OCR-enabled benchmark_v3 validation evaluation (Tesseract)
+      - name: Run OCR-enabled benchmark_v3 validation and test evaluation (Tesseract)
         run: |
           uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split validation --latency-trials 1 --results-dir ci_ocr_results
-          uv run python -c "import glob, json; p=sorted(glob.glob('ci_ocr_results/benchmark_v3_validation_*.json'))[-1]; d=json.loads(open(p).read()); print('OCR:', json.dumps(d['retrieval']['ocr_binary_evaluation'])); print('CHART:', json.dumps(d['retrieval']['visual_chart_abstention'])); print('CONV:', json.dumps({k:d['conversation'][k] for k in ('status','llm_mode','cases_total','expected_topic_hit_rate','forbidden_carry_over_violations','poison_violations')})); print('ISO:', json.dumps({k:d['tenant_isolation'][k] for k in ('status','passed','cases_total','leaks')})); assert d['retrieval']['ocr_binary_evaluation']['status'] == 'completed'; assert d['tenant_isolation']['leaks'] == 0"
+          uv run python scripts/run_evaluation.py --dataset-dir evaluation/datasets/benchmark_v3 --split test --latency-trials 1 --results-dir ci_ocr_results
+          uv run python -c "
+          import glob, json
+          for sp in ('validation', 'test'):
+              p = sorted(glob.glob(f'ci_ocr_results/benchmark_v3_{sp}_*.json'))[-1]
+              d = json.loads(open(p).read())
+              ocr = d['retrieval']['ocr_binary_evaluation']
+              chart = d['retrieval']['visual_chart_abstention']
+              temp = d['retrieval']['temporal_routing']
+              iso = d['tenant_isolation']
+              print(sp, 'OCR:', json.dumps({k: ocr.get(k) for k in ('status', 'binary_docs_extracted', 'binary_docs_total', 'empty_or_ocr_pending', 'recall_at_5', 'extracted_text_evidence_hit_at_5')}))
+              print(sp, 'OCR_FAILURES:', json.dumps(ocr.get('failure_examples', [])))
+              print(sp, 'CHART:', json.dumps(chart))
+              print(sp, 'TEMP:', json.dumps(temp))
+              print(sp, 'ISO:', json.dumps({k: iso[k] for k in ('status', 'passed', 'cases_total', 'leaks')}))
+              assert ocr['status'] == 'completed', f'{sp}: OCR did not complete'
+              assert ocr['binary_docs_extracted'] >= 4, f'{sp}: expected >=4/5 binary OCR docs extracted'
+              assert ocr['recall_at_5']['mean'] >= 0.80, f'{sp}: OCR Recall@5 below 0.80'
+              assert ocr['extracted_text_evidence_hit_at_5']['mean'] >= 0.80, f'{sp}: OCR evidence hit below 0.80'
+              assert chart['warning_and_zero_chunk_passed'] == chart['cases_total'], f'{sp}: chart abstention failed'
+              assert temp['status'] == 'completed' and temp['tn'] > 0 and temp['tp'] > 0, f'{sp}: temporal routing missing TN/TP'
+              assert iso['leaks'] == 0, f'{sp}: tenant isolation leak detected'
+          "
 
       - name: Generate SBOM dependency inventory
         run: uv export --frozen --no-dev --extra ui --format requirements-txt -o release-requirements.txt

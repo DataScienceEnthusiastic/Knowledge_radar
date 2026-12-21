@@ -2,14 +2,21 @@
 
 > **Current Status: `not_run` (`0/105` human labels present).**
 > Do **not** fill annotator files with an LLM and present them as human labels.
-> Do **not** inspect `private_generator_manifest.jsonl` before completing blind annotation.
+> `private_generator_manifest.jsonl` is **not stored in this repository**; it is held outside the repository with only its LF-normalized SHA-256 commitment recorded in [`commitment.json`](commitment.json).
+
+## Blindness & Anti-Leakage Rules
+
+Before locking human label hashes, annotators **MUST NOT**:
+1. Access the escrowed generator-intent manifest (only its SHA-256 commitment is committed in `commitment.json`).
+2. View the other annotator's labels.
+3. View any automated claim-verifier or LLM output on these 105 pairs.
 
 ## Files
 
 - `annotator_a_blind.jsonl` — 105 shuffled `(claim, evidence_text)` pairs for Annotator A (**no** `expected_issue_type` or hints).
 - `annotator_b_blind.jsonl` — Identical 105 pairs for Annotator B (**no** `expected_issue_type` or hints).
-- `unlabelled_candidates.jsonl` — Blind mirror of the 105 unlabelled pairs (checked by `calibration_runner.py`).
-- `private_generator_manifest.jsonl` — Generator intent kept separate for post-adjudication error analysis only.
+- `unlabelled_candidates.jsonl` — Blind mirror of the 105 unlabelled pairs.
+- `commitment.json` — LF-normalized SHA-256 commitments for the escrowed generator manifest and blind annotator inputs.
 - `claim_entailment_schema.json` — Allowed label schema.
 
 ## Label Definitions & Borderline Examples
@@ -31,12 +38,13 @@ Assign exactly **one** primary label per `(claim, evidence_text)` pair:
 7. `negation_mismatch` — Polarity is flipped (`approved` vs `not approved`, `enabled` vs `disabled`, `requires` vs `does not require`).
    - *Borderline:* `"Remains active"` vs `"was discontinued"` -> `negation_mismatch`.
 
-## Blind Multi-Annotator & Adjudication Protocol
+## Locking, Adjudication & Evaluation Workflow
 
-1. Annotator A fills `human_label` and `annotator_id` in `annotator_a_blind.jsonl`.
-2. Annotator B independently fills `second_human_label` and `second_annotator_id` in `annotator_b_blind.jsonl` without seeing A's labels.
-3. For every disagreement, a third reviewer (or both annotators in a recorded adjudication meeting) assigns a final `adjudicated_label` and records the rationale in `adjudication_notes` (do not overwrite raw A/B labels so Cohen's kappa remains auditable).
-4. Evaluate verifiers (no verifier baseline, same-model `LLMClaimVerifier`, and independent verifier model):
+1. Verify input integrity before annotation: `verify_blind_packet_integrity(Path("evaluation/calibration"))`.
+2. Annotator A fills `human_label` and `annotator_id` in `annotator_a_blind.jsonl`; Annotator B independently fills `second_human_label` and `second_annotator_id` in `annotator_b_blind.jsonl`.
+3. **Lock hashes before unblinding:** record the SHA-256 of both completed annotator files in `label_lock.json` (`locked_at_utc`, `annotator_a_sha256_lf`, `annotator_b_sha256_lf`) and commit that lock file *before* comparing labels or running verifiers.
+4. **Adjudication:** for every disagreement, record `adjudicated_label` and `adjudication_notes` in `adjudicated_v1.jsonl` while preserving raw A/B labels untouched so Cohen's kappa remains auditable.
+5. **Unblind & evaluate:** only after `label_lock.json` is committed, verify the escrowed generator manifest matches `private_generator_manifest_sha256_lf` and evaluate (a) no verifier, (b) same-model `LLMClaimVerifier`, and (c) an independent verifier model:
 
 ```powershell
 uv run python -c "from pathlib import Path; from evaluation.runners.calibration_runner import run_calibration_evaluation; print(run_calibration_evaluation(Path('evaluation/calibration/annotator_a_blind.jsonl'), second_annotator_path=Path('evaluation/calibration/annotator_b_blind.jsonl')))"

@@ -254,7 +254,8 @@ def run_retrieval_evaluation(
                             ocr_binary_docs_extracted += 1
             ingest_elapsed_ms = round((time.perf_counter() - t_ingest_0) * 1000.0, 2)
 
-            # Separate temporal routing and web-only questions from local retrieval scoring.
+            # Separate temporal routing (explicit schema only) and web-only queries from local retrieval.
+            has_explicit_temporal_schema = any("requires_web" in c for c in cases)
             temporal_preds: list[bool] = []
             temporal_labels: list[bool] = []
             web_only_excluded = 0
@@ -273,13 +274,20 @@ def run_retrieval_evaluation(
                     ocr_binary_cases.append(c)
                     if not tesseract_info["available"]:
                         continue
-                if c.get("temporal") or "requires_web" in c:
+                if has_explicit_temporal_schema and "requires_web" in c:
                     dec = asyncio.run(classify_temporal_intent(c["query"], reference_year=2026))
                     temporal_preds.append(dec.should_search_web)
-                    temporal_labels.append(bool(c.get("requires_web", c.get("temporal", False))))
-                    if c.get("answerable_from_local") is False:
+                    temporal_labels.append(bool(c["requires_web"]))
+                    if c["requires_web"] is True and c.get("answerable_from_local") is False:
                         web_only_excluded += 1
                         continue
+                elif (
+                    not has_explicit_temporal_schema
+                    and c.get("temporal")
+                    and c.get("answerable_from_local") is False
+                ):
+                    web_only_excluded += 1
+                    continue
                 retrieval_cases.append(c)
 
             if retrieval_cases:
@@ -476,6 +484,17 @@ def run_retrieval_evaluation(
             else:
                 ocr_r5: list[float] = []
                 ocr_chunk_hit: list[float] = []
+                ocr_failures: list[dict[str, Any]] = []
+                ocr_per_doc: list[dict[str, Any]] = [
+                    {
+                        "document": rel,
+                        "modality": meta.get("modality"),
+                        "chunks": doc_chunks_by_rel.get(rel, 0),
+                        "warnings": doc_warnings_by_rel.get(rel, []),
+                    }
+                    for _p, rel, meta in selected_docs
+                    if meta.get("modality") in ("pdf_scanned", "png_ocr")
+                ]
                 for c in ocr_binary_cases:
                     out = container.retriever.retrieve(
                         tenant_id=principal.tenant_id,
@@ -496,8 +515,8 @@ def run_retrieval_evaluation(
                     ]
                     exp_srcs = list(c.get("relevant_sources", []))
                     exp_subs = list(c.get("relevant_evidence_substrings", []))
-                    ocr_r5.append(recall_at_k(ret_srcs, exp_srcs, 5))
-                    ocr_chunk_hit.append(
+                    r5_val = recall_at_k(ret_srcs, exp_srcs, 5)
+                    ev_hit = (
                         1.0
                         if any(
                             _chunk_matches_evidence(
@@ -515,6 +534,21 @@ def run_retrieval_evaluation(
                         )
                         else 0.0
                     )
+                    ocr_r5.append(r5_val)
+                    ocr_chunk_hit.append(ev_hit)
+                    if r5_val < 1.0 or ev_hit < 1.0:
+                        ocr_failures.append(
+                            {
+                                "id": c["id"],
+                                "query": c["query"],
+                                "expected": exp_srcs,
+                                "expected_substrings": exp_subs,
+                                "retrieved": ret_srcs[:5],
+                                "recall_at_5": r5_val,
+                                "evidence_hit": ev_hit,
+                                "abstention_reason": out.abstention_reason,
+                            }
+                        )
                 ocr_binary_report = {
                     "status": "completed",
                     "tesseract": tesseract_info,
@@ -524,6 +558,8 @@ def run_retrieval_evaluation(
                     "cases_total": len(ocr_binary_cases),
                     "recall_at_5": bootstrap_ci(ocr_r5),
                     "extracted_text_evidence_hit_at_5": bootstrap_ci(ocr_chunk_hit),
+                    "per_document": ocr_per_doc,
+                    "failure_examples": ocr_failures,
                 }
 
             # Verify unlabelled geometric chart PNGs produce warning + 0 chunks.
@@ -577,9 +613,16 @@ def run_retrieval_evaluation(
                 "indexed_documents": [rel for _p, rel, _m in selected_docs],
                 "web_only_cases_excluded_from_local_retrieval": web_only_excluded,
                 "temporal_routing": (
-                    binary_classification_metrics(temporal_preds, temporal_labels)
-                    if temporal_labels
-                    else None
+                    {
+                        "status": "completed",
+                        "cases_total": len(temporal_labels),
+                        **binary_classification_metrics(temporal_preds, temporal_labels),
+                    }
+                    if has_explicit_temporal_schema and temporal_labels
+                    else {
+                        "status": "not_applicable",
+                        "reason": "Dataset lacks explicit requires_web/expected_temporal_intent schema.",
+                    }
                 ),
                 "config_hash": settings.retrieval_config_hash(),
                 "embedding_model": embedding_provider.model_name,
